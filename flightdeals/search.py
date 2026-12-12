@@ -1,0 +1,165 @@
+"""Turns config into searches, runs them within budget, and returns fares."""
+import calendar
+import datetime as dt
+from collections import defaultdict
+
+from . import data
+from .models import Fare
+
+
+def days(start, end, step=1):
+    a, b = dt.date.fromisoformat(start), dt.date.fromisoformat(end)
+    out, d = [], a
+    while d <= b:
+        out.append(d.isoformat())
+        d += dt.timedelta(days=step)
+    if out[-1] != b.isoformat() and step > 1:
+        out.append(b.isoformat())
+    return out
+
+
+def shift(date, n):
+    return (dt.date.fromisoformat(date) + dt.timedelta(days=n)).isoformat()
+
+
+def group_by_country(codes):
+    groups = defaultdict(list)
+    for c in data.expand(codes):
+        groups[data.country(c)].append(c)
+    return list(groups.values())
+
+
+def pair_roundtrips(outs, rets, min_stay, max_stay, leg, group_of=None):
+    """Combine one-way awards into round trips on the same program."""
+    by_key = defaultdict(list)
+    for r in rets:
+        by_key[(r.origin, r.program, r.cabin)].append(r)
+    best = {}
+    for o in outs:
+        lo, hi = shift(o.depart, min_stay), shift(o.depart, max_stay)
+        for r in by_key.get((o.destination, o.program, o.cabin), []):
+            if not (lo <= r.depart <= hi) or data.region(r.destination) != "home":
+                continue
+            total = o.points + r.points
+            k = (o.destination, o.program, o.cabin, o.depart[:7])
+            if k not in best or total < best[k].points:
+                taxes = (o.price_usd or 0) + (r.price_usd or 0)
+                best[k] = Fare(
+                    leg=leg, kind="award", origin=o.origin, destination=o.destination,
+                    depart=o.depart, return_date=r.depart, cabin=o.cabin, trip="roundtrip",
+                    points=total, program=o.program, price_usd=round(taxes, 2),
+                    airlines=o.airlines if o.airlines == r.airlines else f"{o.airlines} / {r.airlines}",
+                    stops=o.stops, seats=min(x for x in (o.seats or 9, r.seats or 9)),
+                    source=o.source, link=o.link,
+                    group=(group_of or {}).get(o.destination, ""),
+                )
+    return list(best.values())
+
+
+class Runner:
+    def __init__(self, cfg, cash, award, log=print):
+        self.cfg, self.cash, self.award, self.log = cfg, cash, award, log
+        b = cfg.get("budget", {})
+        self.max_cash = b.get("max_cash_searches", 120)
+        self.max_award = b.get("max_award_calls", 40)
+        self.skipped = 0
+        self.errors = []
+
+    # -- budget-aware wrappers ------------------------------------------------
+    def _cash(self, *args, **kw):
+        if self.cash.calls >= self.max_cash:
+            self.skipped += 1
+            return []
+        try:
+            return self.cash.search(*args, **kw)
+        except Exception as e:  # keep going; report at the end
+            self.errors.append(str(e))
+            return []
+
+    def _award(self, *args, **kw):
+        if self.award.calls >= self.max_award:
+            self.skipped += 1
+            return []
+        try:
+            return self.award.search(*args, **kw)
+        except Exception as e:
+            self.errors.append(str(e))
+            return []
+
+    # -- trip legs --------------------------------------------------------------
+    def run_leg(self, leg):
+        lid, cabin, trip = leg["id"], leg.get("cabin", "economy"), leg.get("trip", "oneway")
+        start, end = leg["dates"]
+        kinds = leg.get("search", ["cash", "award"])
+        stays = leg.get("stay_days", [7, 10])
+        fares = []
+
+        if "pairs" in leg:
+            routes = [([p.split("-")[0]], [p.split("-")[1]]) for p in leg["pairs"]]
+            step = leg.get("date_step", 6)
+        else:
+            routes = [(leg["origins"], g) for g in group_by_country(leg["destinations"])]
+            step = leg.get("date_step", 3)
+
+        if "cash" in kinds:
+            for origins, dests in routes:
+                for d in days(start, end, step):
+                    if trip == "roundtrip":
+                        for stay in sorted(set([stays[0], stays[-1]])):
+                            fares += self._cash(lid, origins, dests, d, cabin, "roundtrip", shift(d, stay))
+                    else:
+                        fares += self._cash(lid, origins, dests, d, cabin)
+
+        if "award" in kinds and "pairs" not in leg:
+            origins, dests = leg["origins"], data.expand(leg["destinations"])
+            outs = self._award(lid, origins, dests, start, end, [cabin])
+            if trip == "roundtrip":
+                rets = self._award(lid, dests, origins, shift(start, stays[0]), shift(end, stays[-1]), [cabin])
+                fares += pair_roundtrips(outs, rets, stays[0], stays[-1], lid)
+            else:
+                fares += outs
+        return fares
+
+    # -- flexible-date explorer ---------------------------------------------------
+    def run_explore(self):
+        ex = self.cfg.get("explore")
+        if not ex:
+            return []
+        origins, stay = ex["origins"], ex.get("stay_days", 14)
+        cabins = ex.get("cabins", ["economy"])
+        group_of = {a: code for code in ex["destinations"] for a in data.expand([code])}
+        fares = []
+
+        # Awards first: two calls (out + back) cover every destination and month.
+        months = ex["months"]
+        first = f"{months[0]}-01"
+        y, m = map(int, months[-1].split("-"))
+        last = f"{months[-1]}-{calendar.monthrange(y, m)[1]:02d}"
+        dests = list(group_of)
+        outs = self._award("explore", origins, dests, first, last, cabins, max_pages=10)
+        rets = self._award("explore", dests, origins, shift(first, stay - 4), shift(last, stay + 4),
+                           cabins, max_pages=10)
+        fares += pair_roundtrips(outs, rets, stay - 4, stay + 4, "explore", group_of)
+
+        # Cash (economy): one sample date per destination-month, best seasons first,
+        # so if the budget runs out it's the off-season months that get skipped.
+        weights = self.cfg["scoring"].get("region_weights", {})
+        tasks = []
+        for code in ex["destinations"]:
+            for mo in months:
+                y, m = map(int, mo.split("-"))
+                s, _ = data.season(code, m)
+                if s == "P" and not ex.get("include_off_season"):
+                    continue
+                rank = data.SEASON_FACTOR[s] * weights.get(data.region(code), 0.8)
+                tasks.append((-rank, code, mo))
+        for _, code, mo in sorted(tasks):
+            y, m = map(int, mo.split("-"))
+            d = dt.date(y, m, 10)
+            d += dt.timedelta(days=(1 - d.weekday()) % 7)   # next Tuesday: usually cheapest
+            got = self._cash("explore", origins, data.expand([code]), d.isoformat(), "economy",
+                             "roundtrip", shift(d.isoformat(), stay))
+            for f in got:
+                f.group = code
+            fares += got
+        return fares

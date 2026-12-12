@@ -1,0 +1,89 @@
+# Flight deal finder: your settings.
+# Dates use YYYY-MM-DD. Edit freely; the tool re-reads this file every run.
+
+[traveler]
+home = "PDX"
+# Airports you'd be willing to start from, with the rough cash cost (USD, one way)
+# of getting there from home. That cost is added to every fare starting there.
+positioning = { PDX = 0, SEA = 90, SFO = 130, LAX = 140, YVR = 150 }
+
+[points]
+# Current balances. Amex and Chase can both move to Aeroplan / Flying Blue /
+# Virgin Atlantic etc., so they are pooled per program automatically.
+amex = 120000
+chase = 60000
+alaska = 40000
+
+[scoring]
+# How much you like each region (1.0 = love it, lower = only if it's a deal).
+region_weights = { taiwan = 1.0, japan = 1.0, seasia = 1.0, nicaragua = 1.0, central_america = 0.9, mexico = 0.9, south_america = 0.9, europe = 0.6 }
+# A score of 80+ is flagged as a deal and shows up in alerts.
+alert_score = 80
+
+[budget]
+# Paid API calls are capped per run so a big search can't burn your quota.
+# Results are cached on disk for `cache_hours`, so re-running is free.
+max_cash_searches = 300     # SerpApi (1 credit each). A full run uses ~260.
+max_award_calls = 40        # seats.aero (Pro: 1,000/day)
+cache_hours = 20
+
+# ---------------------------------------------------------------------------
+# Trip legs for the March/April plan
+# ---------------------------------------------------------------------------
+
+[[legs]]
+id = "asia_out"
+name = "Asia: the flight there (business)"
+origins = ["PDX", "SEA", "SFO", "LAX", "YVR"]
+destinations = ["TPE", "NRT", "HND", "KIX", "BKK", "SGN", "SIN", "MNL", "HKG"]
+dates = ["2027-03-04", "2027-03-15"]
+cabin = "business"
+trip = "oneway"
+search = ["cash", "award"]
+
+[[legs]]
+id = "asia_back"
+name = "Asia: flying home (economy)"
+origins = ["NRT", "HND", "KIX", "TPE"]
+destinations = ["PDX", "SEA"]
+dates = ["2027-03-28", "2027-04-02"]
+cabin = "economy"
+trip = "oneway"
+search = ["cash", "award"]
+
+[[legs]]
+id = "asia_hops"
+name = "Getting around Asia (cash)"
+# Each pair is "FROM-TO"; the tool checks cheap one-way fares in the date window.
+pairs = ["TPE-SGN", "TPE-BKK", "TPE-MNL", "SGN-BKK", "BKK-SGN", "SGN-NRT", "BKK-NRT", "SGN-KIX", "TPE-NRT", "MNL-NRT"]
+dates = ["2027-03-10", "2027-03-28"]
+date_step = 9               # check every 9th day (cheap hops don't move much)
+cabin = "economy"
+trip = "oneway"
+search = ["cash"]
+
+[[legs]]
+id = "latam"
+name = "Latin America after the wedding (economy)"
+origins = ["BOI", "PDX", "SEA"]
+destinations = ["MGA", "SJO", "LIR", "GUA", "MEX", "OAX", "CUN", "PVR", "BOG", "MDE", "LIM"]
+dates = ["2027-04-07", "2027-04-12"]
+cabin = "economy"
+trip = "roundtrip"
+stay_days = [7, 10]
+search = ["cash", "award"]
+# Fly home to PDX from Boise after the wedding, not counted here.
+
+# ---------------------------------------------------------------------------
+# Flexible-date explorer: "when is the best time to go anywhere I like?"
+# Round trips from home, scored on price x region preference x season.
+# ---------------------------------------------------------------------------
+[explore]
+origins = ["PDX", "SEA"]
+months = ["2027-03", "2027-04", "2027-05", "2027-06", "2027-07", "2027-08", "2027-09", "2027-10", "2027-11"]
+stay_days = 14
+cabins = ["economy", "business"]
+# Cash searches cost credits, so the explorer only prices months that are
+# a "good" or "ok" season for that destination unless this is true.
+include_off_season = false
+destinations = ["TPE", "TYO", "BKK", "SGN", "HAN", "PNH", "MNL", "DPS", "SIN", "KUL", "MGA", "SJO", "GUA", "MEX", "CUN", "LIM", "BOG", "SCL", "EZE", "UIO", "LIS", "BCN", "ATH"]

@@ -1,0 +1,63 @@
+# Flight deal finder
+
+Searches cash fares (Google Flights via SerpApi) and award seats (seats.aero) for
+your trip legs and a flexible-date explorer, scores every result, and writes a
+dashboard to `output/dashboard.html`.
+
+Runs on **sample data** until API keys are added. Sample prices are made up.
+
+## Run it
+
+```bash
+python3 -m flightdeals                  # everything: trip legs + explorer
+python3 -m flightdeals --legs asia_out  # just one leg (cheap; good for daily checks)
+python3 -m flightdeals --explore-only   # just the "when should I go?" grid
+python3 -m flightdeals --sample         # force sample data
+python3 -m unittest discover tests      # tests
+```
+
+Python 3.11+ and nothing to install.
+
+## Add API keys
+
+1. Copy `.env.example` to `.env` and fill in:
+   - `SERPAPI_API_KEY`: from serpapi.com. A full run uses about 260 searches;
+     results are cached for 20 hours, so re-running the same day is free.
+   - `SEATS_AERO_API_KEY`: from seats.aero, Pro plan → Settings → API.
+2. Run again. The banner disappears once both keys work.
+
+## What it searches (edit `config.toml`)
+
+| Leg | What | Dates |
+|---|---|---|
+| `asia_out` | Business, one way, PDX/SEA/SFO/LAX/YVR → Taipei, Tokyo, Osaka, Bangkok, Saigon, Singapore, Manila, Hong Kong | Mar 4–15 |
+| `asia_back` | Economy, one way, Tokyo/Osaka/Taipei → PDX/SEA | Mar 28–Apr 2 |
+| `asia_hops` | Cheap cash flights between Asian cities | Mar 10–28 |
+| `latam` | Economy round trip from Boise/PDX/SEA → Nicaragua, Costa Rica, Guatemala, Mexico, Colombia, Peru | leave Apr 7–12, 7–10 days |
+| explorer | Round trips from PDX/SEA to 23 cities, Mar–Nov 2027, economy and business | 14-day trips |
+
+## How the deal score works (0–100)
+
+- **Value**: cash fare compared with Google's typical price, or for points, the cents per
+  point you get (1.4¢ counts as a solid redemption).
+- **x region preference** (`region_weights` in config: Asia/Taiwan/Japan/Nicaragua 1.0,
+  Latin America 0.9, Europe 0.6).
+- **x season** (good 1.0 / shoulder 0.82 / off season 0.55, from the season guide in `flightdeals/data.py`).
+- **x stops**, plus the cost of getting to SEA/SFO/LAX/YVR when a flight starts there.
+- Award seats your points can't cover are marked down heavily. Amex and Chase points are
+  pooled for programs both transfer to (Aeroplan, Flying Blue, Virgin Atlantic…).
+
+About 50 is a typical price in a good season for a region you like; 80+ is roughly twice
+the usual value and gets flagged as a **Deal**.
+
+## Alerts
+
+Each run compares with the previous one and lists new deals (score ≥ `alert_score`) or
+prices that dropped 10%+. They are printed and saved to `output/alerts.json`.
+
+## Notes
+
+- seats.aero shows saver space airlines have released. Always confirm on the airline's site
+  before transferring points: transfers can't be undone.
+- Award taxes from seats.aero are assumed to be in cents. Check this against a real result
+  once the key is live.

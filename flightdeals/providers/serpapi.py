@@ -1,0 +1,61 @@
+"""Cash fares from Google Flights via SerpApi (https://serpapi.com/google-flights-api)."""
+from ..models import Fare, google_flights_link
+from .http import get_json
+
+URL = "https://serpapi.com/search.json"
+TRAVEL_CLASS = {"economy": 1, "premium": 2, "business": 3, "first": 4}
+
+
+class SerpApiCash:
+    name = "serpapi"
+    live = True
+
+    def __init__(self, key, cache_hours=20):
+        self.key = key
+        self.cache_hours = cache_hours
+        self.calls = 0       # paid calls this run (cache hits are free)
+
+    def search(self, leg, origins, destinations, depart, cabin, trip="oneway", return_date=None):
+        params = {
+            "engine": "google_flights",
+            "departure_id": ",".join(origins),
+            "arrival_id": ",".join(destinations),
+            "outbound_date": depart,
+            "type": 1 if trip == "roundtrip" else 2,
+            "travel_class": TRAVEL_CLASS[cabin],
+            "currency": "USD", "hl": "en", "gl": "us",
+            "api_key": self.key,
+        }
+        if trip == "roundtrip":
+            params["return_date"] = return_date
+        data, cached = get_json(URL, params, cache_hours=self.cache_hours)
+        if not cached:
+            self.calls += 1
+        if data.get("error"):
+            # "no results" is a normal answer; anything else is a real problem
+            if "hasn't returned any results" in data["error"]:
+                return []
+            raise RuntimeError(f"SerpApi: {data['error']}")
+
+        insights = data.get("price_insights") or {}
+        low, high = (insights.get("typical_price_range") or [None, None])[:2]
+        fares = []
+        for item in (data.get("best_flights") or []) + (data.get("other_flights") or []):
+            segs = item.get("flights") or []
+            if not segs or not item.get("price"):
+                continue
+            o = segs[0]["departure_airport"]["id"]
+            d = segs[-1]["arrival_airport"]["id"]
+            airlines = []
+            for s in segs:
+                if s.get("airline") and s["airline"] not in airlines:
+                    airlines.append(s["airline"])
+            fares.append(Fare(
+                leg=leg, kind="cash", origin=o, destination=d, depart=depart,
+                cabin=cabin, trip=trip, return_date=return_date,
+                price_usd=float(item["price"]), airlines=", ".join(airlines),
+                stops=len(item.get("layovers") or []), duration_min=item.get("total_duration"),
+                typical_low=low, typical_high=high, source=self.name,
+                link=google_flights_link(o, d, depart, cabin, return_date),
+            ))
+        return fares

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight deals</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --bg: #f6f6f4; --surface-1: #ffffff; --surface-2: #f0f0ee; --border: #e2e2df;
+  --text-primary: #191919; --text-secondary: #666666; --accent: #1b64be;
+  --seq-0: #e9eef5; --seq-1: #b6d5f8; --seq-2: #84b9f3; --seq-3: #519ced; --seq-4: #2370cd; --seq-5: #1757ac; --seq-6: #0e3d7e;
+  --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+  --good-ink: #006c10; --warn-ink: #8a5a00; --crit-ink: #b42b2c;
+  --hatch: rgba(0,0,0,.10);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --bg: #111111; --surface-1: #191919; --surface-2: #232323; --border: #333333;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --accent: #6aabf1;
+    --seq-0: #222a33; --seq-1: #0e3d7e; --seq-2: #1757ac; --seq-3: #2370cd; --seq-4: #338ced; --seq-5: #6aabf1; --seq-6: #b6d5f8;
+    --good-ink: #4cd263; --warn-ink: #fbb315; --crit-ink: #f07a7b;
+    --hatch: rgba(255,255,255,.10);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--bg); color: var(--text-primary); min-height: 100vh;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; }
+h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 18px; margin: 36px 0 4px; }
+.sub { color: var(--text-secondary); margin: 0 0 14px; }
+.banner { background: #fff4d6; color: #5c3d00; border: 1px solid #f2d27a; border-radius: 10px; padding: 10px 14px; margin: 16px 0; }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .banner { background: #3a2e10; color: #f6dc9a; border-color: #6b5520; } }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.grid { display: grid; gap: 14px; }
+.g4 { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.g2 { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+@media (max-width: 520px) { .g2 { grid-template-columns: 1fr; } }
+.stat .label { color: var(--text-secondary); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.stat .num { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.stat .hint { color: var(--text-secondary); font-size: 12px; }
+.leg h3 { margin: 0; font-size: 16px; }
+.leg .when { color: var(--text-secondary); font-size: 13px; margin-bottom: 10px; }
+.pick { display: grid; grid-template-columns: 52px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.pick:first-of-type { border-top: 0; }
+.score { width: 46px; height: 46px; border-radius: 10px; display: grid; place-items: center; font-weight: 700;
+  font-variant-numeric: tabular-nums; font-size: 16px; }
+.pick .main { font-weight: 600; }
+.pick .detail, .pick .why { color: var(--text-secondary); font-size: 13px; }
+.pick a { color: var(--accent); text-decoration: none; }
+.pick a:hover { text-decoration: underline; }
+.tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--border);
+  color: var(--text-secondary); margin-left: 6px; vertical-align: 1px; font-weight: 500; }
+.tag.deal { border-color: var(--accent); color: var(--accent); }
+.tag.warn { border-color: var(--warning); color: var(--warn-ink); }
+.vs { margin-top: 10px; padding: 10px 12px; background: var(--surface-2); border-radius: 8px; font-size: 13px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin: 8px 0 12px; }
+.seg button { background: var(--surface-1); color: var(--text-primary); border: 0; padding: 6px 14px; font: inherit; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button.on { background: var(--accent); color: #fff; }
+.heat { overflow-x: auto; }
+.heat table { border-collapse: separate; border-spacing: 2px; width: 100%; min-width: 760px; }
+.heat th { font-size: 12px; font-weight: 500; color: var(--text-secondary); padding: 4px; text-align: center; }
+.heat th.row { text-align: left; white-space: nowrap; color: var(--text-primary); font-size: 13px; padding-right: 10px; }
+.heat th.row small { color: var(--text-secondary); display: block; font-size: 11px; }
+.heat th.grp { text-align: left; padding-top: 12px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.heat td { height: 44px; border-radius: 4px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums;
+  cursor: pointer; position: relative; line-height: 1.15; }
+.heat td .s { font-weight: 700; font-size: 13px; }
+.heat td.off { background-image: repeating-linear-gradient(45deg, var(--hatch) 0 2px, transparent 2px 7px); }
+.heat td.none { background: var(--surface-2); color: var(--text-secondary); }
+.heat td:hover, .heat td.sel { outline: 2px solid var(--text-primary); outline-offset: -1px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 12px; color: var(--text-secondary); margin-top: 10px; }
+.legend .sw { display: inline-block; width: 18px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+.tip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; max-width: 300px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.15); display: none; }
+.tip b { font-size: 13px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.filters select, .filters input { font: inherit; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--text-primary); }
+.filters label { font-size: 13px; color: var(--text-secondary); display: inline-flex; gap: 5px; align-items: center; }
+table.list { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.list th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 12px; padding: 8px 6px;
+  border-bottom: 1px solid var(--border); cursor: pointer; white-space: nowrap; user-select: none; }
+table.list td { padding: 7px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+table.list td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.list a { color: var(--accent); text-decoration: none; }
+.tablebox { overflow-x: auto; }
+.season td { text-align: center; font-size: 11px; font-weight: 600; width: 34px; padding: 5px 0; border-radius: 3px; }
+.season td.G { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good-ink); }
+.season td.O { background: color-mix(in srgb, var(--warning) 20%, transparent); color: var(--warn-ink); }
+.season td.P { background: color-mix(in srgb, var(--critical) 16%, transparent); color: var(--crit-ink); }
+.season { border-spacing: 2px; border-collapse: separate; }
+.season th { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.season th.row { text-align: left; color: var(--text-primary); font-weight: 500; padding-right: 10px; white-space: nowrap; }
+.season td.note { text-align: left; font-weight: 400; color: var(--text-secondary); width: auto; padding-left: 10px; font-size: 12px; }
+.muted { color: var(--text-secondary); }
+footer { color: var(--text-secondary); font-size: 12px; margin-top: 40px; }
+</style>
+</head>
+<body>
+<div class="viz-root"><div class="wrap">
+  <h1>Flight deals</h1>
+  <p class="sub" id="subtitle"></p>
+  <div id="banner"></div>
+
+  <div class="grid g4" id="points"></div>
+
+  <h2>March–April trip plan</h2>
+  <p class="sub">Best option for each leg, ranked by deal score (price vs. typical, your region preference, and season).</p>
+  <div class="card" id="plan" style="margin-bottom:14px"></div>
+  <div class="grid g2" id="legs"></div>
+
+  <h2>When to go: flexible-date explorer</h2>
+  <p class="sub" id="exsub"></p>
+  <div class="seg" id="cabinSeg"></div>
+  <div class="card heat"><div id="heat"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <h2 style="font-size:16px">Top flexible-date picks</h2>
+  <div class="grid g2" id="topex"></div>
+
+  <h2>All results</h2>
+  <div class="filters" id="filters"></div>
+  <div class="card tablebox"><table class="list" id="list"></table>
+    <p class="muted" id="listnote" style="margin:8px 0 0"></p></div>
+
+  <h2>Season guide</h2>
+  <p class="sub">G = good time to go · O = shoulder season · P = poor (rain, typhoons, heat or smoke)</p>
+  <div class="card tablebox"><table class="season" id="seasons"></table></div>
+
+  <footer id="footer"></footer>
+</div></div>
+<div class="tip" id="tip"></div>
+
+<script>
+const D = /*__DATA__*/null;
+const $ = id => document.getElementById(id);
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fmt$ = n => n == null ? "–" : "$" + Math.round(n).toLocaleString();
+const fmtK = n => n >= 1000 ? (n / 1000).toLocaleString(undefined, {maximumFractionDigits: 1}) + "k" : String(n);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fdate = s => { if (!s) return ""; const [y, m, d] = s.split("-"); return `${MON[+m - 1]} ${+d}`; };
+const legName = id => id === "explore" ? "Explorer" : (D.legs.find(l => l.id === id) || {}).name || id;
+
+function bucket(s) { return s >= 85 ? 6 : s >= 75 ? 5 : s >= 65 ? 4 : s >= 55 ? 3 : s >= 45 ? 2 : s >= 30 ? 1 : 0; }
+function scoreStyle(s) { const b = bucket(s); return `background-color:var(--seq-${b});color:${b >= 4 ? "#fff" : "var(--text-primary)"}`; }
+function costText(f) {
+  return f.kind === "award"
+    ? `${fmtK(f.points)} pts + ${fmt$(f.price_usd || 0)}`
+    : fmt$(f.price_usd);
+}
+function routeText(f) {
+  return `${esc(f.ocity)} (${f.origin}) → ${esc(f.city)} (${f.destination})`;
+}
+function pickHTML(f) {
+  const tags = [];
+  if (f.score >= D.alert_score) tags.push('<span class="tag deal">Deal</span>');
+  if (f.kind === "award") tags.push(`<span class="tag">${esc(f.program_name)}</span>`);
+  if (f.kind === "award" && !f.affordable) tags.push('<span class="tag warn">Not enough points</span>');
+  if (f.season === "P") tags.push('<span class="tag warn">Off season</span>');
+  if (f.source === "sample") tags.push('<span class="tag">sample</span>');
+  const when = fdate(f.depart) + (f.return_date ? " – " + fdate(f.return_date) : "");
+  const stops = f.stops == null ? "" : f.stops === 0 ? " · nonstop" : ` · ${f.stops} stop${f.stops > 1 ? "s" : ""}`;
+  const dur = f.duration_min ? ` · ${Math.floor(f.duration_min / 60)}h${String(f.duration_min % 60).padStart(2, "0")}` : "";
+  const seats = f.seats ? ` · ${f.seats} seat${f.seats > 1 ? "s" : ""} left` : "";
+  return `<div class="pick"><div class="score" style="${scoreStyle(f.score)}" title="Deal score">${Math.round(f.score)}</div>
+    <div><div class="main">${costText(f)} ${tags.join("")}</div>
+    <div class="detail">${routeText(f)} · ${when} · ${f.cabin}${stops}${dur}${seats}${f.airlines ? " · " + esc(f.airlines) : ""}</div>
+    <div class="why">${esc((f.reasons || []).join(" · "))} · <a href="${esc(f.link)}" target="_blank" rel="noopener">${f.kind === "award" ? "Check award" : "View on Google Flights"} ↗</a></div></div></div>`;
+}
+
+// ---- header ---------------------------------------------------------------
+$("subtitle").textContent = `From Portland (PDX) · updated ${D.generated} · ${D.total_fares.toLocaleString()} fares checked`;
+if (D.meta.sample) {
+  $("banner").innerHTML = `<div class="banner"><b>Sample data.</b> These prices are made up so you can see how the tool works.
+    Live prices appear once ${D.meta.missing.join(" and ")} ${D.meta.missing.length > 1 ? "keys are" : "key is"} added.</div>`;
+}
+if (D.meta.errors && D.meta.errors.length) {
+  $("banner").innerHTML += `<div class="banner"><b>${D.meta.errors.length} search(es) failed.</b> ${esc(D.meta.errors[0])}</div>`;
+}
+
+// ---- points ---------------------------------------------------------------
+const b = D.balances;
+const pts = [
+  ["Amex points", b.amex, "Aeroplan, Flying Blue, LifeMiles, ANA, Virgin, Cathay…"],
+  ["Chase points", b.chase, "Aeroplan, Flying Blue, United, Virgin, Singapore…"],
+  ["Alaska points", b.alaska, "Alaska, plus JAL, Starlux, Cathay partner flights"],
+  ["Aeroplan pool", (D.pools.aeroplan || {}).points, "Amex + Chase combined: the most flexible"],
+];
+$("points").innerHTML = pts.map(([l, n, h]) =>
+  `<div class="card stat"><div class="label">${l}</div><div class="num">${(n || 0).toLocaleString()}</div><div class="hint">${h}</div></div>`).join("");
+
+// ---- legs -----------------------------------------------------------------
+const byLeg = {};
+D.fares.forEach(f => (byLeg[f.leg] = byLeg[f.leg] || []).push(f));
+const planPicks = [];
+$("legs").innerHTML = D.legs.map(l => {
+  const fs = (byLeg[l.id] || []);
+  const top = [], seen = new Set();
+  for (const f of fs) {                       // fares arrive sorted by score
+    const k = f.kind + f.destination + (f.program || "");
+    if (seen.has(k)) continue; seen.add(k); top.push(f);
+    if (top.length === 3) break;
+  }
+  const bestCash = fs.filter(f => f.kind === "cash").sort((a, z) => a.price_usd - z.price_usd)[0];
+  const bestAward = fs.filter(f => f.kind === "award" && f.affordable)[0];
+  const usable = fs.find(f => f.kind === "cash" || f.affordable);
+  if (usable) planPicks.push(usable);
+  let vs = "";
+  if (bestCash && bestAward) {
+    vs = `<div class="vs"><b>Points or cash?</b> Cheapest cash: ${fmt$(bestCash.price_usd)} (${bestCash.destination}, ${fdate(bestCash.depart)}).
+      Best points option: ${fmtK(bestAward.points)} ${esc(bestAward.program_name)} + ${fmt$(bestAward.price_usd)} (${bestAward.cpp.toFixed(1)}¢ per point).
+      ${bestAward.cpp >= 1.4 ? "Points are the better deal here." : "Paying cash may be smarter here and saves points."}</div>`;
+  } else if (bestCash) {
+    vs = `<div class="vs">Cheapest: ${fmt$(bestCash.price_usd)} ${bestCash.origin}→${bestCash.destination} on ${fdate(bestCash.depart)}.</div>`;
+  }
+  return `<div class="card leg"><h3>${esc(l.name)}</h3>
+    <div class="when">${fdate(l.dates[0])} – ${fdate(l.dates[1])} · ${l.trip === "roundtrip" ? "round trip" : "one way"} · ${fs.length} options</div>
+    ${top.length ? top.map(pickHTML).join("") : '<p class="muted">No results yet.</p>'}${vs}</div>`;
+}).join("");
+
+// Plan total: allocate points with the most constrained cards first.
+(function plan() {
+  const left = {amex: b.amex || 0, chase: b.chase || 0, alaska: b.alaska || 0};
+  let cash = 0, lines = [];
+  for (const f of planPicks) {
+    if (f.kind === "cash") { cash += f.price_usd; lines.push(`${esc(legName(f.leg))}: ${fmt$(f.price_usd)} cash`); continue; }
+    cash += f.price_usd || 0;
+    let need = f.points;
+    const funds = (D.pools[f.program] || {}).funding || [];
+    const order = funds.map(s => s.toLowerCase()).sort((a, z) => (a === "alaska" ? -1 : 0) - (z === "alaska" ? -1 : 0) || (a === "chase" ? -1 : 1));
+    const used = [];
+    for (const src of order) { const take = Math.min(left[src] || 0, need); if (take > 0) { left[src] -= take; need -= take; used.push(`${fmtK(take)} ${src}`); } }
+    lines.push(`${esc(legName(f.leg))}: ${fmtK(f.points)} ${esc(f.program_name)} (${used.join(" + ") || "—"})${need > 0 ? ` <b>short ${fmtK(need)}</b>` : ""}`);
+  }
+  $("plan").innerHTML = `<div class="stat"><div class="label">If you booked the top pick for every leg</div>
+    <div class="num">${fmt$(cash)} cash + points</div>
+    <div class="hint">${lines.join("<br>")}</div>
+    <div class="hint" style="margin-top:6px">Left over: ${fmtK(left.amex)} Amex · ${fmtK(left.chase)} Chase · ${fmtK(left.alaska)} Alaska</div></div>`;
+})();
+
+// ---- explorer heatmap -----------------------------------------------------
+const EX = D.explore;
+$("exsub").textContent = `Round trips from PDX/SEA, about ${EX.stay} days, scored month by month. Hover a square for details; click it to see those fares below.`;
+let cabin = EX.cabins[0];
+const exF = D.fares.filter(f => f.leg === "explore");
+$("cabinSeg").innerHTML = EX.cabins.map(c => `<button data-c="${c}">${c[0].toUpperCase() + c.slice(1)}</button>`).join("");
+$("cabinSeg").onclick = e => { if (e.target.dataset.c) { cabin = e.target.dataset.c; drawHeat(); } };
+
+function bestCell(code, month) {
+  let best = null;
+  for (const f of exF) if (f.group === code && f.cabin === cabin && f.depart.startsWith(month) && (f.kind === "cash" || f.affordable))
+    if (!best || f.score > best.score) best = f;
+  return best;
+}
+function drawHeat() {
+  [...$("cabinSeg").children].forEach(btn => btn.classList.toggle("on", btn.dataset.c === cabin));
+  let h = `<table><thead><tr><th></th>${EX.months.map(m => `<th>${MON[+m.slice(5) - 1]}<br><span style="font-size:10px">${m.slice(2, 4)}</span></th>`).join("")}</tr></thead><tbody>`;
+  let lastReg = "";
+  for (const r of EX.rows) {
+    if (r.region !== lastReg) { h += `<tr><th class="grp" colspan="${EX.months.length + 1}">${esc(r.region_name)}</th></tr>`; lastReg = r.region; }
+    h += `<tr><th class="row">${esc(r.city)}<small>${r.code}</small></th>`;
+    r.months.forEach(m => {
+      const f = bestCell(r.code, m.month);
+      const off = m.season === "P" ? " off" : "";
+      if (!f) { h += `<td class="none${off}" data-code="${r.code}" data-m="${m.month}" data-s="${m.season}">–</td>`; return; }
+      const sub = f.kind === "award" ? fmtK(f.points) : fmt$(f.price_usd);
+      h += `<td class="${off}" style="${scoreStyle(f.score)}" data-code="${r.code}" data-m="${m.month}" data-s="${m.season}"><span class="s">${Math.round(f.score)}</span><br>${sub}</td>`;
+    });
+    h += "</tr>";
+  }
+  $("heat").innerHTML = h + "</tbody></table>";
+}
+$("legend").innerHTML = `<span>Deal score:</span>` +
+  [[0, "<30"], [1, "30"], [2, "45"], [3, "55"], [4, "65"], [5, "75"], [6, "85+"]].map(([i, t]) => `<span><span class="sw" style="background:var(--seq-${i})"></span>${t}</span>`).join("") +
+  `<span><span class="sw" style="background-image:repeating-linear-gradient(45deg,var(--hatch) 0 2px,transparent 2px 7px);border:1px solid var(--border)"></span>Off season</span>
+   <span>– = not priced (off season or no seats)</span>`;
+
+const tip = $("tip");
+$("heat").addEventListener("mousemove", e => {
+  const td = e.target.closest("td"); if (!td) { tip.style.display = "none"; return; }
+  const row = EX.rows.find(r => r.code === td.dataset.code);
+  const f = bestCell(td.dataset.code, td.dataset.m);
+  const sl = {G: "Good season", O: "Shoulder season", P: "Off season"}[td.dataset.s];
+  tip.innerHTML = `<b>${esc(row.city)} · ${MON[+td.dataset.m.slice(5) - 1]} ${td.dataset.m.slice(0, 4)}</b><br>${sl}. ${esc(row.note)}<br>` +
+    (f ? `<br>Best: <b>${costText(f)}</b> ${f.kind === "award" ? esc(f.program_name) : "cash"}<br>${fdate(f.depart)} – ${fdate(f.return_date)} from ${f.origin} · score ${Math.round(f.score)}` : "<br>No fare found.");
+  tip.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - 320), y = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 10);
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+});
+$("heat").addEventListener("mouseleave", () => tip.style.display = "none");
+$("heat").addEventListener("click", e => {
+  const td = e.target.closest("td"); if (!td) return;
+  document.querySelectorAll(".heat td.sel").forEach(x => x.classList.remove("sel"));
+  td.classList.add("sel");
+  F.leg = "explore"; F.group = td.dataset.code; F.month = td.dataset.m; F.cabin = cabin;
+  syncFilters(); drawList(); $("list").scrollIntoView({behavior: "smooth", block: "start"});
+});
+drawHeat();
+
+// top flexible-date picks: best few destinations per cabin
+(function () {
+  const out = [];
+  for (const c of EX.cabins) {
+    const seen = new Set(); let n = 0;
+    for (const f of exF) {
+      if (f.cabin !== c || (f.kind === "award" && !f.affordable) || seen.has(f.group)) continue;
+      seen.add(f.group); out.push(f); if (++n === 4) break;
+    }
+  }
+  $("topex").innerHTML = out.map(f => `<div class="card">${pickHTML(f)}</div>`).join("");
+})();
+
+// ---- full list ------------------------------------------------------------
+const F = {leg: "", kind: "", cabin: "", region: "", min: 0, afford: true, group: "", month: ""};
+let sortKey = "score", sortDir = -1;
+function syncFilters() {
+  for (const k of ["leg", "kind", "cabin", "region", "min"]) { const el = $("f_" + k); if (el) el.value = F[k]; }
+  $("f_afford").checked = F.afford;
+  $("f_clear").style.display = F.group || F.month ? "" : "none";
+  $("f_clear").textContent = `✕ ${F.group} ${F.month}`;
+}
+$("filters").innerHTML = `
+  <select id="f_leg"><option value="">All legs</option>${D.legs.map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join("")}<option value="explore">Flexible-date explorer</option></select>
+  <select id="f_kind"><option value="">Cash + points</option><option value="cash">Cash only</option><option value="award">Points only</option></select>
+  <select id="f_cabin"><option value="">Any cabin</option><option value="economy">Economy</option><option value="premium">Premium economy</option><option value="business">Business</option></select>
+  <select id="f_region"><option value="">Any region</option>${Object.entries(D.regions).filter(([k]) => k !== "home").map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+  <label>Min score <input id="f_min" type="number" min="0" max="100" step="5" style="width:64px"></label>
+  <label><input id="f_afford" type="checkbox"> Only what my points cover</label>
+  <button id="f_clear" class="tag" style="cursor:pointer;display:none"></button>`;
+for (const k of ["leg", "kind", "cabin", "region", "min"]) $("f_" + k).onchange = e => { F[k] = k === "min" ? +e.target.value : e.target.value; drawList(); };
+$("f_afford").onchange = e => { F.afford = e.target.checked; drawList(); };
+$("f_clear").onclick = () => { F.group = F.month = ""; syncFilters(); drawList(); };
+
+const COLS = [
+  ["score", "Score", f => `<span class="score" style="${scoreStyle(f.score)};width:34px;height:24px;font-size:12px;border-radius:6px;display:inline-grid">${Math.round(f.score)}</span>`],
+  ["leg", "Leg", f => esc(legName(f.leg))],
+  ["destination", "Route", f => `${f.origin} → <b>${f.destination}</b> <span class="muted">${esc(f.city)}</span>`],
+  ["depart", "Dates", f => fdate(f.depart) + (f.return_date ? " – " + fdate(f.return_date) : "")],
+  ["cabin", "Cabin", f => f.cabin],
+  ["cost", "Cost", f => costText(f), true],
+  ["cpp", "¢/pt", f => f.cpp != null ? f.cpp.toFixed(1) : "", true],
+  ["program_name", "Program / airline", f => esc(f.kind === "award" ? f.program_name : f.airlines)],
+  ["stops", "Stops", f => f.stops ?? "", true],
+  ["link", "", f => `<a href="${esc(f.link)}" target="_blank" rel="noopener">Open ↗</a>`],
+];
+function drawList() {
+  let rows = D.fares.filter(f =>
+    (!F.leg || f.leg === F.leg) && (!F.kind || f.kind === F.kind) && (!F.cabin || f.cabin === F.cabin) &&
+    (!F.region || f.region === F.region) && f.score >= (F.min || 0) && (!F.afford || f.kind === "cash" || f.affordable) &&
+    (!F.group || f.group === F.group) && (!F.month || f.depart.startsWith(F.month)));
+  const val = f => sortKey === "cost" ? (f.kind === "award" ? f.points / 100 : f.price_usd) : f[sortKey];
+  rows.sort((a, z) => { const x = val(a), y = val(z); return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
+  const total = rows.length; rows = rows.slice(0, 250);
+  $("list").innerHTML = `<thead><tr>${COLS.map(([k, t, , n]) => `<th data-k="${k}" style="${n ? "text-align:right" : ""}">${t}${sortKey === k ? (sortDir < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(f => `<tr title="${esc((f.reasons || []).join(" · "))}">${COLS.map(([, , fn, n]) => `<td class="${n ? "n" : ""}">${fn(f)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  $("listnote").textContent = total > 250 ? `Showing the first 250 of ${total.toLocaleString()} results. Narrow the filters to see more.` : `${total.toLocaleString()} results.`;
+}
+$("list").addEventListener("click", e => {
+  const th = e.target.closest("th"); if (!th || !th.dataset.k || th.dataset.k === "link") return;
+  if (sortKey === th.dataset.k) sortDir *= -1; else { sortKey = th.dataset.k; sortDir = ["score", "cpp"].includes(sortKey) ? -1 : 1; }
+  drawList();
+});
+syncFilters(); drawList();
+
+// ---- seasons --------------------------------------------------------------
+$("seasons").innerHTML = `<thead><tr><th></th>${MON.map(m => `<th>${m}</th>`).join("")}<th></th></tr></thead><tbody>` +
+  D.seasons.map(s => `<tr><th class="row">${esc(s.country)} <span class="muted">(${esc(s.city)})</span></th>${[...s.pattern].map(c => `<td class="${c}">${c}</td>`).join("")}<td class="note">${esc(s.note)}</td></tr>`).join("") + "</tbody>";
+
+$("footer").innerHTML = `Data: ${esc(D.meta.cash_source)} (cash) · ${esc(D.meta.award_source)} (points). Searches this run: ${D.meta.cash_calls} cash, ${D.meta.award_calls} award${D.meta.skipped ? `, ${D.meta.skipped} skipped to stay within budget` : ""}.
+  Award prices change constantly: always confirm on the airline's site before transferring points, since transfers can't be undone.`;
+</script>
+</body>
+</html>
