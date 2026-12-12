@@ -26,6 +26,12 @@ Python 3.11+ and nothing to install.
    - `SEATS_AERO_API_KEY`: from seats.aero, Pro plan → Settings → API.
 2. Run again. The banner disappears once both keys work.
 
+In a Claude Code cloud session, the seats.aero key is stored as a network secret that the
+proxy adds to every request to seats.aero, so the code only needs a placeholder:
+`SEATS_AERO_API_KEY=proxy python3 -m flightdeals`. The SerpApi key goes in the cloud
+environment's variables as `SERPAPI_API_KEY`, because SerpApi takes the key in the URL
+and the proxy can't add that.
+
 ## What it searches (edit `config.toml`)
 
 | Leg | What | Dates |
