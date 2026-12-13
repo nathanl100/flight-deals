@@ -139,9 +139,12 @@ class Runner:
         y, m = map(int, months[-1].split("-"))
         last = f"{months[-1]}-{calendar.monthrange(y, m)[1]:02d}"
         dests = list(group_of)
-        outs = self._award("explore", origins, dests, first, last, cabins, max_pages=10)
-        rets = self._award("explore", dests, origins, shift(first, stay - 4), shift(last, stay + 4),
-                           cabins, max_pages=10)
+        outs, rets = [], []
+        for mo in months:   # month by month so a busy route can't push later months off the page
+            y, m = map(int, mo.split("-"))
+            a, b = f"{mo}-01", f"{mo}-{calendar.monthrange(y, m)[1]:02d}"
+            outs += self._award("explore", origins, dests, a, b, cabins, max_pages=5)
+            rets += self._award("explore", dests, origins, shift(a, stay - 4), shift(b, stay + 4), cabins, max_pages=5)
         fares += pair_roundtrips(outs, rets, stay - 4, stay + 4, "explore", group_of)
 
         # Cash (economy): one sample date per destination-month, best seasons first,

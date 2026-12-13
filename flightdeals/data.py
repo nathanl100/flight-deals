@@ -202,6 +202,12 @@ PROGRAMS = {
     "cathay":         ("Cathay Pacific Asia Miles", {"amex": 1.0}),
     "ana":            ("ANA Mileage Club", {"amex": 1.0}),
     "alaska":         ("Alaska / Atmos Rewards", {"alaska": 1.0}),
+    # Qatar Avios: move Amex/Chase points to British Airways Avios, then combine into Qatar 1:1
+    "qatar":          ("Qatar Privilege Club (Avios)", {"amex": 1.0, "chase": 1.0}),
+    "finnair":        ("Finnair Plus (Avios)", {"amex": 1.0, "chase": 1.0}),
+    "eva":            ("EVA Infinity MileageLands", {}),
+    "jal":            ("JAL Mileage Bank", {}),
+    "korean":         ("Korean Air SKYPASS", {}),
     "american":       ("American AAdvantage", {}),
     "smiles":         ("GOL Smiles", {}),
     "connectmiles":   ("Copa ConnectMiles", {}),
@@ -222,9 +228,15 @@ def points_available(source, balances):
     return int(sum(balances.get(k, 0) * ratio for k, ratio in sources.items()))
 
 
+VIA = {"qatar": "British Airways Avios", "finnair": "British Airways Avios"}
+
+
 def funding(source):
     _, sources = PROGRAMS.get(source, ("", {}))
-    return [k.title() for k in sources] or ["(none of your cards)"]
+    names = [k.title() for k in sources] or ["(none of your cards)"]
+    if source in VIA and sources:
+        names[-1] += f" (via {VIA[source]})"
+    return names
 
 
 # Value of a point used as a yardstick: anything above this is a good redemption.

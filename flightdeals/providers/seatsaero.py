@@ -33,6 +33,8 @@ class SeatsAeroAward:
                 "origin_airport": ",".join(origins),
                 "destination_airport": ",".join(destinations),
                 "start_date": start, "end_date": end, "take": 1000,
+                # Only rows with seats in the cabins we want: far fewer pages.
+                "cabins": ",".join(cabins),
             }
             if cursor:
                 params.update(cursor=cursor, skip=skip)
@@ -44,6 +46,8 @@ class SeatsAeroAward:
             rows.extend(batch)
             if not data.get("hasMore") or not batch:
                 break
+        else:
+            self.truncated = getattr(self, "truncated", 0) + 1
             cursor = data.get("cursor")
             skip += len(batch)
 

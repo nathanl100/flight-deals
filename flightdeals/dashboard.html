@@ -249,8 +249,7 @@ $("legs").innerHTML = D.legs.map(l => {
   }
   const bestCash = fs.filter(f => f.kind === "cash").sort((a, z) => a.price_usd - z.price_usd)[0];
   const bestAward = fs.filter(f => f.kind === "award" && f.affordable)[0];
-  const usable = fs.find(f => f.kind === "cash" || f.affordable);
-  if (usable) planPicks.push(usable);
+  planPicks.push(fs);
   let vs = "";
   if (bestCash && bestAward) {
     vs = `<div class="vs"><b>Points or cash?</b> Cheapest cash: ${fmt$(bestCash.price_usd)} (${bestCash.destination}, ${fdate(bestCash.depart)}).
@@ -264,32 +263,39 @@ $("legs").innerHTML = D.legs.map(l => {
     ${top.length ? top.map(pickHTML).join("") : '<p class="muted">No results yet.</p>'}${vs}</div>`;
 }).join("");
 
-// Plan total: allocate points with the most constrained cards first.
+// Plan total: for each leg, take the best option the remaining points can still pay for.
 (function plan() {
   const left = {amex: b.amex || 0, chase: b.chase || 0, alaska: b.alaska || 0};
-  let cash = 0, lines = [];
-  for (const f of planPicks) {
-    if (f.kind === "cash") { cash += f.price_usd; lines.push(`${esc(legName(f.leg))}: ${fmt$(f.price_usd)} cash`); continue; }
-    cash += f.price_usd || 0;
-    let need = f.points;
-    const funds = (D.pools[f.program] || {}).funding || [];
-    // Spend Alaska, then Amex; keep Chase for last because it's the only route to Hyatt.
-    const rank = {alaska: 0, amex: 1, chase: 2};
-    const order = funds.map(s => s.toLowerCase()).sort((a, z) => (rank[a] ?? 3) - (rank[z] ?? 3));
-    const used = [];
-    for (const src of order) { const take = Math.min(left[src] || 0, need); if (take > 0) { left[src] -= take; need -= take; used.push(`${fmtK(take)} ${src}`); } }
-    lines.push(`${esc(legName(f.leg))}: ${fmtK(f.points)} ${esc(f.program_name)} (${used.join(" + ") || "—"})${need > 0 ? ` <b>short ${fmtK(need)}</b>` : ""}`);
+  // Spend Alaska, then Amex; keep Chase for last because it's the only route to Hyatt.
+  const rank = {alaska: 0, amex: 1, chase: 2};
+  function fund(f) {
+    const cards = ((D.pools[f.program] || {}).cards || []).slice().sort((a, z) => (rank[a] ?? 3) - (rank[z] ?? 3));
+    if (cards.reduce((n, c) => n + (left[c] || 0), 0) < f.points) return null;
+    let need = f.points; const used = [];
+    for (const c of cards) { const take = Math.min(left[c] || 0, need); if (take > 0) { left[c] -= take; need -= take; used.push(`${fmtK(take)} ${c}`); } }
+    return used;
+  }
+  let cash = 0; const lines = [];
+  for (const fs of planPicks) {
+    for (const f of fs) {     // sorted by score
+      if (f.kind === "cash") { cash += f.price_usd; lines.push(`${esc(legName(f.leg))}: ${fmt$(f.price_usd)} cash (${f.origin}→${f.destination}, ${fdate(f.depart)})`); break; }
+      const used = fund(f);
+      if (!used) continue;
+      cash += f.price_usd || 0;
+      lines.push(`${esc(legName(f.leg))}: ${fmtK(f.points)} ${esc(f.program_name)} (${used.join(" + ")}) + ${fmt$(f.price_usd || 0)}, ${f.origin}→${f.destination} ${fdate(f.depart)}${f.return_date ? "–" + fdate(f.return_date) : ""}`);
+      break;
+    }
   }
   window.planLeft = left;
-  $("plan").innerHTML = `<div class="stat"><div class="label">If you booked the top pick for every leg</div>
+  $("plan").innerHTML = `<div class="stat"><div class="label">Best option for each leg that your points can cover together</div>
     <div class="num">${fmt$(cash)} cash + points</div>
-    <div class="hint">${lines.join("<br>")}</div>
+    <div class="hint">${lines.join("<br>") || "No options found yet."}</div>
     <div class="hint" style="margin-top:6px">Left over: ${fmtK(left.amex)} Amex · ${fmtK(left.chase)} Chase · ${fmtK(left.alaska)} Alaska</div></div>`;
 })();
 
 // ---- explorer heatmap -----------------------------------------------------
 const EX = D.explore;
-$("exsub").textContent = `Round trips from PDX/SEA, about ${EX.stay} days, scored month by month. Hover a square for details; click it to see those fares below.`;
+$("exsub").textContent = `Round trips from PDX or another West Coast airport, about ${EX.stay} days, scored month by month. Hover a square for details; click it to see those fares below.`;
 let cabin = EX.cabins[0];
 const exF = D.fares.filter(f => f.leg === "explore");
 $("cabinSeg").innerHTML = EX.cabins.map(c => `<button data-c="${c}">${c[0].toUpperCase() + c.slice(1)}</button>`).join("");

@@ -82,7 +82,13 @@ def score_all(fares, cfg):
                 reasons.append("Fund with " + " + ".join(data.funding(f.program)))
                 mult = 1.0
             else:
-                reasons.append(f"Not enough points ({avail:,} available)")
+                short = f.points - avail
+                if f.program == "alaska" and avail:
+                    reasons.append(f"Short {short:,} Alaska points: you could buy them (Alaska often runs bonus sales)")
+                elif avail:
+                    reasons.append(f"Not enough points ({avail:,} available)")
+                else:
+                    reasons.append(f"{data.program_name(f.program)}: your cards don't transfer here")
                 mult = 0.35
         if pos:
             reasons.append(f"+${pos:,.0f} to get to {f.origin if f.origin in cfg['traveler']['positioning'] else f.destination}")

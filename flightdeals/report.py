@@ -67,7 +67,8 @@ def write(fares, cfg, path, meta, hotels=()):
     for src in data.PROGRAMS:
         avail = data.points_available(src, balances)
         if avail:
-            pools[src] = {"name": data.program_name(src), "points": avail, "funding": data.funding(src)}
+            pools[src] = {"name": data.program_name(src), "points": avail, "funding": data.funding(src),
+                         "cards": list(data.PROGRAMS[src][1].keys())}
     explore_rows = []
     for code in ex.get("destinations", []):
         months = []

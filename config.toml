@@ -25,7 +25,7 @@ alert_score = 80
 # Paid API calls are capped per run so a big search can't burn your quota.
 # Results are cached on disk for `cache_hours`, so re-running is free.
 max_cash_searches = 300     # SerpApi (1 credit each). A full run uses ~260.
-max_award_calls = 40        # seats.aero (Pro: 1,000/day)
+max_award_calls = 80        # seats.aero (Pro: 1,000/day). A full run uses ~45.
 max_hotel_searches = 45     # SerpApi hotel searches (9 stays x 5 = 45)
 # SerpApi's hourly limit is read from your account automatically; this is the
 # fallback if that check fails (Starter plan = 200/hour, Free = 50/hour).
@@ -84,7 +84,8 @@ search = ["cash", "award"]
 # Round trips from home, scored on price x region preference x season.
 # ---------------------------------------------------------------------------
 [explore]
-origins = ["PDX", "SEA"]
+# Big West Coast airports have far more award routes; getting there is added to the cost.
+origins = ["PDX", "SEA", "SFO", "LAX", "YVR"]
 months = ["2027-03", "2027-04", "2027-05", "2027-06", "2027-07", "2027-08", "2027-09", "2027-10", "2027-11"]
 stay_days = 14
 cabins = ["economy", "business"]

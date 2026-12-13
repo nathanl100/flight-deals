@@ -99,5 +99,6 @@ prices that dropped 10%+. They are printed and saved to `output/alerts.json`.
 
 - seats.aero shows saver space airlines have released. Always confirm on the airline's site
   before transferring points: transfers can't be undone.
-- Award taxes from seats.aero are assumed to be in cents. Check this against a real result
-  once the key is live.
+- seats.aero reports award taxes in cents (checked against live results).
+- Qatar Avios count as reachable: move Amex or Chase points to British Airways Avios, then
+  combine them into Qatar Privilege Club 1:1.
