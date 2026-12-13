@@ -74,14 +74,25 @@ def main(argv=None):
 
     # Terminal summary
     best = scoring.best_per(fares, lambda f: f.leg, args.top)
+    plans = list(dict.fromkeys(l.get("plan", "") for l in cfg["legs"]))
     for leg in cfg["legs"] + [{"id": "explore", "name": "Flexible-date explorer"}]:
         picks = best.get(leg["id"])
         if picks:
-            print(f"\n== {leg['name']} ==")
+            tag = f" [{leg['plan']}]" if len(plans) > 1 and leg.get("plan") else ""
+            print(f"\n== {leg['name']}{tag} ==")
             for f in picks:
                 print("  " + alerts.describe(f))
             for f in scoring.pinned(fares, leg, picks):
                 print("  (always shown) " + alerts.describe(f))
+    if len(plans) > 1:
+        print("\n== Plans compared: cheapest cash fare per leg ==")
+        for plan in plans:
+            legs = [l for l in cfg["legs"] if l.get("plan", "") == plan]
+            cheapest = [min((f.price_usd for f in fares if f.leg == l["id"] and f.kind == "cash"
+                             and f.price_usd), default=None) for l in legs]
+            found = [c for c in cheapest if c is not None]
+            gap = f" ({len(cheapest) - len(found)} leg(s) not searched yet)" if len(found) < len(cheapest) else ""
+            print(f"  {plan or 'Trip'}: ${sum(found):,.0f} over {len(found)} leg(s){gap}")
     if hotel_list:
         print("\n== Hotels: top pick per stay ==")
         for picks in scoring.best_per(hotel_list, lambda h: h.stay, 1).values():

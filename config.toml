@@ -33,11 +33,14 @@ serpapi_per_hour = 200
 cache_hours = 20
 
 # ---------------------------------------------------------------------------
-# Trip legs for the March/April plan
+# Trip legs. Legs with the same `plan` are one itinerary; the dashboard and the
+# terminal summary show each plan's total side by side.
+# Plan A: Asia in March, then Latin America after the wedding.
 # ---------------------------------------------------------------------------
 
 [[legs]]
 id = "asia_out"
+plan = "Asia first"
 name = "Asia: the flight there (business)"
 origins = ["PDX", "SEA", "SFO", "LAX", "YVR"]
 destinations = ["TPE", "NRT", "HND", "KIX", "BKK", "SGN", "SIN", "MNL", "HKG"]
@@ -48,31 +51,35 @@ search = ["cash", "award"]
 
 [[legs]]
 id = "asia_back"
+plan = "Asia first"
 name = "Asia: flying home (economy)"
 origins = ["NRT", "HND", "KIX", "TPE"]
-destinations = ["PDX", "SEA"]
-dates = ["2027-03-28", "2027-04-02"]
+# Wedding in Boise Apr 3; aim to be there by Apr 1, so land by Mar 30. BOI = fly straight there.
+destinations = ["PDX", "SEA", "BOI"]
+dates = ["2027-03-26", "2027-03-30"]
 cabin = "economy"
 trip = "oneway"
 search = ["cash", "award"]
 
 [[legs]]
 id = "asia_hops"
+plan = "Asia first"
 name = "Getting around Asia (cash)"
 # Each pair is "FROM-TO"; the tool checks cheap one-way fares in the date window.
 pairs = ["TPE-SGN", "TPE-BKK", "TPE-MNL", "SGN-BKK", "BKK-SGN", "SGN-NRT", "BKK-NRT", "SGN-KIX", "TPE-NRT", "MNL-NRT", "BKK-HAN", "HAN-NRT"]
-dates = ["2027-03-10", "2027-03-28"]
-date_step = 9               # check every 9th day (cheap hops don't move much)
+dates = ["2027-03-10", "2027-03-26"]
+date_step = 8               # check every 9th day (cheap hops don't move much)
 cabin = "economy"
 trip = "oneway"
 search = ["cash"]
 
 [[legs]]
 id = "latam"
+plan = "Asia first"
 name = "Latin America after the wedding (economy)"
 origins = ["BOI", "PDX", "SEA"]
 destinations = ["MGA", "SJO", "LIR", "GUA", "MEX", "OAX", "CUN", "PVR", "BOG", "MDE", "LIM"]
-dates = ["2027-04-07", "2027-04-12"]
+dates = ["2027-04-05", "2027-04-10"]   # leave Boise a couple of days after the Apr 3 wedding
 cabin = "economy"
 trip = "roundtrip"
 stay_days = [7, 10]
@@ -80,6 +87,49 @@ search = ["cash", "award"]
 # Destinations whose best option is always listed for this leg, even outside the top picks.
 always_show = ["MGA"]
 # Fly home to PDX from Boise after the wedding, not counted here.
+
+# ---------------------------------------------------------------------------
+# Plan B: Latin America in March, back for the wedding, then Asia from April.
+# Same airports and cabins as plan A, so the two plans compare like for like.
+# ---------------------------------------------------------------------------
+
+[[legs]]
+id = "latam_first"
+plan = "Latin America first"
+name = "Latin America in March (economy)"
+origins = ["PDX", "SEA"]
+destinations = ["MGA", "SJO", "LIR", "GUA", "MEX", "OAX", "CUN", "PVR", "BOG", "MDE", "LIM"]
+# Back by ~Mar 31 for the Apr 3 wedding: latest departure Mar 20 + 10 days.
+dates = ["2027-03-08", "2027-03-20"]
+date_step = 6
+cabin = "economy"
+trip = "roundtrip"
+stay_days = [7, 10]
+always_show = ["MGA"]
+search = ["cash", "award"]
+
+[[legs]]
+id = "asia_out_later"
+plan = "Latin America first"
+name = "Asia after the wedding (business)"
+origins = ["PDX", "SEA", "SFO", "LAX", "YVR"]
+destinations = ["TPE", "NRT", "HND", "KIX", "BKK", "SGN", "SIN", "MNL", "HKG"]
+dates = ["2027-04-06", "2027-04-14"]   # after the Apr 3 wedding in Boise
+cabin = "business"
+trip = "oneway"
+search = ["cash", "award"]
+
+[[legs]]
+id = "asia_back_later"
+plan = "Latin America first"
+name = "Asia: flying home in May (economy)"
+# After Golden Week (about Apr 29 - May 5), when flights out of Japan are busiest.
+origins = ["NRT", "HND", "KIX", "TPE"]
+destinations = ["PDX", "SEA"]
+dates = ["2027-05-06", "2027-05-12"]
+cabin = "economy"
+trip = "oneway"
+search = ["cash", "award"]
 
 # ---------------------------------------------------------------------------
 # Flexible-date explorer: "when is the best time to go anywhere I like?"
@@ -141,18 +191,18 @@ nights = 5
 id = "tokyo"
 city = "Tokyo"
 check_in = "2027-03-21"
-nights = 5
+nights = 4
 
 [[hotels.stays]]
 id = "kyoto"
 city = "Kyoto"
-check_in = "2027-03-26"
+check_in = "2027-03-25"
 nights = 3
 
 [[hotels.stays]]
 id = "osaka"
 city = "Osaka"
-check_in = "2027-03-29"
+check_in = "2027-03-28"
 nights = 2
 
 [[hotels.stays]]
