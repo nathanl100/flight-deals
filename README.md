@@ -42,6 +42,25 @@ and the proxy can't add that.
 | `latam` | Economy round trip from Boise/PDX/SEA → Nicaragua, Costa Rica, Guatemala, Mexico, Colombia, Peru | leave Apr 7–12, 7–10 days |
 | explorer | Round trips from PDX/SEA to 23 cities, Mar–Nov 2027, economy and business | 14-day trips |
 
+## Hotels tab
+
+For each stay in `[hotels]` in `config.toml` (Taipei, Saigon, Bangkok, Hanoi, Tokyo, Kyoto,
+Osaka, Granada, San Juan del Sur), it searches Google Hotels through the same SerpApi key: one
+general search plus one each for Hyatt, Marriott, Hilton and IHG, so about 45 searches.
+
+Every hotel lists each way to pay and the cents per point it gets you:
+- cash
+- Chase Travel / Amex Travel, at the rates set in config (`chase_portal_cpp`, `amex_portal_cpp`)
+- transfers: Chase → Hyatt / Marriott / IHG 1:1, Amex → Hilton 1:2, Marriott / Choice 1:1
+
+Award prices are **estimates**: Hyatt from its award chart (category guessed from the cash
+rate), the others from their usual point value. Confirm on the chain's site before transferring.
+The suggested plan uses the points left after the flight plan on the stays where they get the
+most cents per point, and picks the best-value cash hotel everywhere else. The flight plan
+spends Amex before Chase, because Chase is the only way to get Hyatt points.
+
+`python3 -m flightdeals --hotels-only` searches only hotels.
+
 ## How the deal score works (0–100)
 
 - **Value**: cash fare compared with Google's typical price, or for points, the cents per

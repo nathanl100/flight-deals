@@ -13,3 +13,11 @@ def get_providers(force_sample=False, cache_hours=20):
         from .seatsaero import SeatsAeroAward
         award = SeatsAeroAward(os.environ["SEATS_AERO_API_KEY"], cache_hours)
     return cash or SampleCash(), award or SampleAward()
+
+
+def get_hotel_provider(force_sample=False, cache_hours=20):
+    if not force_sample and os.environ.get("SERPAPI_API_KEY"):
+        from .hotels_serpapi import SerpApiHotels
+        return SerpApiHotels(os.environ["SERPAPI_API_KEY"], cache_hours)
+    from .hotels_sample import SampleHotels
+    return SampleHotels()

@@ -35,7 +35,32 @@ def _select(fares, per_leg=150, per_cell=2):
     return out
 
 
-def write(fares, cfg, path, meta):
+def _hotels_payload(hotels, cfg):
+    from . import hotels as hm
+    hc = cfg.get("hotels", {})
+    import datetime as _dt
+    stays = []
+    for st in hc.get("stays", []):
+        out = (_dt.date.fromisoformat(st["check_in"]) + _dt.timedelta(days=st["nights"])).isoformat()
+        stays.append({"id": st["id"], "city": st["city"], "check_in": st["check_in"],
+                      "check_out": out, "nights": st["nights"]})
+    per_stay = {}
+    items = []
+    for h in hotels:  # sorted by score
+        if per_stay.get(h.stay, 0) >= 25:
+            continue
+        per_stay[h.stay] = per_stay.get(h.stay, 0) + 1
+        d = h.to_dict()
+        d["program"] = hm.PROGRAM_NAMES.get(h.brand, "")
+        items.append({k: v for k, v in d.items() if v not in (None, "", [], {})})
+    return {
+        "stays": stays, "items": items,
+        "threshold": hc.get("points_worth_it_cpp", 1.3),
+        "portal": {"chase": hc.get("chase_portal_cpp", 1.0), "amex": hc.get("amex_portal_cpp", 0.7)},
+    }
+
+
+def write(fares, cfg, path, meta, hotels=()):
     ex = cfg.get("explore", {})
     balances = cfg.get("points", {})
     pools = {}
@@ -77,6 +102,7 @@ def write(fares, cfg, path, meta):
         "regions": data.REGION_NAMES,
         "fares": [_slim(f) for f in _select(fares)],
         "total_fares": len(fares),
+        "hotels": _hotels_payload(hotels, cfg),
     }
     html = TEMPLATE.read_text().replace("/*__DATA__*/null", json.dumps(payload).replace("</", "<\\/"))
     Path(path).parent.mkdir(parents=True, exist_ok=True)

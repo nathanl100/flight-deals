@@ -99,6 +99,18 @@ table.list a { color: var(--accent); text-decoration: none; }
 .season th.row { text-align: left; color: var(--text-primary); font-weight: 500; padding-right: 10px; white-space: nowrap; }
 .season td.note { text-align: left; font-weight: 400; color: var(--text-secondary); width: auto; padding-left: 10px; font-size: 12px; }
 .muted { color: var(--text-secondary); }
+.tabs { display: flex; gap: 4px; margin: 28px 0 0; border-bottom: 1px solid var(--border); }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 16px; font: inherit;
+  font-weight: 600; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--accent); }
+.stay { margin-bottom: 14px; }
+.stay h3 { margin: 0; font-size: 16px; }
+.stay .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin: 10px 0; }
+.stay .two > div { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; }
+.stay .two .label { color: var(--text-secondary); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.stay details summary { cursor: pointer; color: var(--accent); font-size: 13px; margin-top: 6px; }
+.opt { font-size: 12px; color: var(--text-secondary); }
+.opt b { color: var(--text-primary); font-weight: 600; }
 footer { color: var(--text-secondary); font-size: 12px; margin-top: 40px; }
 </style>
 </head>
@@ -109,6 +121,13 @@ footer { color: var(--text-secondary); font-size: 12px; margin-top: 40px; }
   <div id="banner"></div>
 
   <div class="grid g4" id="points"></div>
+
+  <nav class="tabs" id="tabs">
+    <button data-t="flights" class="on">Flights</button>
+    <button data-t="hotels">Hotels</button>
+  </nav>
+
+  <div id="tab-flights">
 
   <h2>March–April trip plan</h2>
   <p class="sub">Best option for each leg, ranked by deal score (price vs. typical, your region preference, and season).</p>
@@ -132,6 +151,18 @@ footer { color: var(--text-secondary); font-size: 12px; margin-top: 40px; }
   <h2>Season guide</h2>
   <p class="sub">G = good time to go · O = shoulder season · P = poor (rain, typhoons, heat or smoke)</p>
   <div class="card tablebox"><table class="season" id="seasons"></table></div>
+
+  </div><!-- /tab-flights -->
+
+  <div id="tab-hotels" hidden>
+    <h2>Hotels for the trip</h2>
+    <p class="sub" id="hsub"></p>
+    <div class="grid g4" id="hpoints"></div>
+    <div class="card" id="htotal" style="margin:14px 0"></div>
+    <div id="hstays"></div>
+    <h2 style="font-size:16px">How your points work for hotels</h2>
+    <div class="card tablebox"><table class="list" id="hpartners"></table></div>
+  </div>
 
   <footer id="footer"></footer>
 </div></div>
@@ -233,11 +264,14 @@ $("legs").innerHTML = D.legs.map(l => {
     cash += f.price_usd || 0;
     let need = f.points;
     const funds = (D.pools[f.program] || {}).funding || [];
-    const order = funds.map(s => s.toLowerCase()).sort((a, z) => (a === "alaska" ? -1 : 0) - (z === "alaska" ? -1 : 0) || (a === "chase" ? -1 : 1));
+    // Spend Alaska, then Amex; keep Chase for last because it's the only route to Hyatt.
+    const rank = {alaska: 0, amex: 1, chase: 2};
+    const order = funds.map(s => s.toLowerCase()).sort((a, z) => (rank[a] ?? 3) - (rank[z] ?? 3));
     const used = [];
     for (const src of order) { const take = Math.min(left[src] || 0, need); if (take > 0) { left[src] -= take; need -= take; used.push(`${fmtK(take)} ${src}`); } }
     lines.push(`${esc(legName(f.leg))}: ${fmtK(f.points)} ${esc(f.program_name)} (${used.join(" + ") || "—"})${need > 0 ? ` <b>short ${fmtK(need)}</b>` : ""}`);
   }
+  window.planLeft = left;
   $("plan").innerHTML = `<div class="stat"><div class="label">If you booked the top pick for every leg</div>
     <div class="num">${fmt$(cash)} cash + points</div>
     <div class="hint">${lines.join("<br>")}</div>
@@ -372,7 +406,91 @@ syncFilters(); drawList();
 $("seasons").innerHTML = `<thead><tr><th></th>${MON.map(m => `<th>${m}</th>`).join("")}<th></th></tr></thead><tbody>` +
   D.seasons.map(s => `<tr><th class="row">${esc(s.country)} <span class="muted">(${esc(s.city)})</span></th>${[...s.pattern].map(c => `<td class="${c}">${c}</td>`).join("")}<td class="note">${esc(s.note)}</td></tr>`).join("") + "</tbody>";
 
-$("footer").innerHTML = `Data: ${esc(D.meta.cash_source)} (cash) · ${esc(D.meta.award_source)} (points). Searches this run: ${D.meta.cash_calls} cash, ${D.meta.award_calls} award${D.meta.skipped ? `, ${D.meta.skipped} skipped to stay within budget` : ""}.
+$("tabs").onclick = e => {
+  const t = e.target.dataset.t; if (!t) return;
+  [...$("tabs").children].forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  $("tab-flights").hidden = t !== "flights"; $("tab-hotels").hidden = t !== "hotels";
+  history.replaceState(null, "", "#" + t);
+};
+if (location.hash === "#hotels") $("tabs").querySelector('[data-t="hotels"]').click();
+
+// ---- hotels ---------------------------------------------------------------
+(function hotels() {
+  const H = D.hotels || {stays: [], items: []};
+  const left = window.planLeft || {amex: b.amex, chase: b.chase};
+  $("hsub").textContent = `Cash prices from ${D.meta.hotel_source}. Points prices are estimates (no hotel chain publishes award prices to an API): confirm on the chain's site before transferring.`;
+  $("hpoints").innerHTML = [
+    ["Amex left after flights", left.amex, "Hilton 1:2 · Marriott 1:1 · Choice 1:1 · Amex Travel " + H.portal.amex + "¢"],
+    ["Chase left after flights", left.chase, "Hyatt 1:1 · Marriott 1:1 · IHG 1:1 · Chase Travel " + H.portal.chase + "¢"],
+  ].map(([l, n, h]) => `<div class="card stat"><div class="label">${l}</div><div class="num">${(n || 0).toLocaleString()}</div><div class="hint">${h}</div></div>`).join("");
+
+  const byStay = {};
+  H.items.forEach(h => (byStay[h.stay] = byStay[h.stay] || []).push(h));
+  const optLine = o => o.how === "Cash" ? `<b>${fmt$(o.usd)}</b> cash`
+    : `<b>${fmtK(o.card_points)}</b> ${o.card} pts via ${esc(o.how)} · ${o.cpp.toFixed(2)}¢/pt${o.affordable ? "" : " · <span style='color:var(--crit-ink)'>not enough points</span>"}${o.note ? " · " + esc(o.note) : ""}`;
+  const hotelLine = h => {
+    const tags = [];
+    if (h.program) tags.push(`<span class="tag">${esc(h.program)}</span>`);
+    if (h.source === "sample") tags.push('<span class="tag">sample</span>');
+    if (h.kind && h.kind !== "hotel") tags.push(`<span class="tag">${esc(h.kind)}</span>`);
+    return `<div class="pick"><div class="score" style="${scoreStyle(h.score)}">${Math.round(h.score)}</div><div>
+      <div class="main">${esc(h.name)} ${tags.join("")}</div>
+      <div class="detail">${fmt$(h.nightly_usd)}/night · ${fmt$(h.total_usd)} total${h.stars ? ` · ${h.stars}★` : ""}${h.rating ? ` · ${h.rating} rating (${(h.reviews || 0).toLocaleString()} reviews)` : ""}</div>
+      <div class="why"><b>${esc(h.recommend)}</b> · <a href="${esc(h.link)}" target="_blank" rel="noopener">View ↗</a></div>
+      <div class="opt">${(h.options || []).map(optLine).join("<br>")}</div></div></div>`;
+  };
+
+  // Greedy plan: spend leftover points on the stays where they're worth the most.
+  const remain = {amex: left.amex || 0, chase: left.chase || 0};
+  const cands = [];
+  for (const st of H.stays) for (const h of byStay[st.id] || [])
+    for (const o of h.options || []) if (o.card_points && o.cpp >= H.threshold) cands.push({st, h, o});
+  cands.sort((a, z) => z.o.cpp - a.o.cpp);
+  const usePts = {};
+  for (const c of cands) {
+    if (usePts[c.st.id] || c.o.card_points > remain[c.o.card]) continue;
+    remain[c.o.card] -= c.o.card_points; usePts[c.st.id] = c;
+  }
+  let cashTotal = 0, saved = 0;
+  $("hstays").innerHTML = H.stays.map(st => {
+    const hs = byStay[st.id] || [];
+    if (!hs.length) return `<div class="card stay"><h3>${esc(st.city)}</h3><p class="muted">No results.</p></div>`;
+    const bestValue = hs[0];
+    const pick = usePts[st.id];
+    if (pick) saved += pick.h.total_usd; else cashTotal += bestValue.total_usd;
+    const bestAny = hs.filter(h => h.best && h.best.cpp >= H.threshold).sort((a, z) => z.best.cpp - a.best.cpp)[0];
+    let ptsBox;
+    if (pick) ptsBox = `<div><div class="label">Use points here ✓</div><div class="main" style="font-weight:600">${esc(pick.h.name)}</div>
+      <div class="opt">${fmtK(pick.o.card_points)} ${pick.o.card} points via ${esc(pick.o.how)} instead of ${fmt$(pick.h.total_usd)} · <b>${pick.o.cpp.toFixed(1)}¢/pt</b>${pick.o.note ? " · " + esc(pick.o.note) : ""}</div></div>`;
+    else if (bestAny) ptsBox = `<div><div class="label">Best use of points</div><div class="main" style="font-weight:600">${esc(bestAny.name)}</div>
+      <div class="opt">${fmtK(bestAny.best.card_points)} ${bestAny.best.card} points via ${esc(bestAny.best.how)} (${bestAny.best.cpp.toFixed(1)}¢/pt), but those points are better spent on another stay. Pay cash here.</div></div>`;
+    else ptsBox = `<div><div class="label">Best use of points</div><div class="opt">No hotel here beats ${H.threshold}¢ per point. Pay cash.</div></div>`;
+    return `<div class="card stay"><h3>${esc(st.city)}</h3>
+      <div class="muted" style="font-size:13px">${fdate(st.check_in)} – ${fdate(st.check_out)} · ${st.nights} nights · ${hs.length} hotels</div>
+      <div class="two">
+        <div><div class="label">Best value (cash)</div><div class="main" style="font-weight:600">${esc(bestValue.name)}</div>
+          <div class="opt">${fmt$(bestValue.nightly_usd)}/night · ${fmt$(bestValue.total_usd)} total${bestValue.rating ? ` · ${bestValue.rating} rating` : ""}</div></div>
+        ${ptsBox}
+      </div>
+      <details><summary>See all ${hs.length} hotels and every way to pay</summary>${hs.map(hotelLine).join("")}</details></div>`;
+  }).join("");
+  const usedA = (left.amex || 0) - remain.amex, usedC = (left.chase || 0) - remain.chase;
+  $("htotal").innerHTML = `<div class="stat"><div class="label">Suggested hotel plan for the whole trip</div>
+    <div class="num">${fmt$(cashTotal)} cash${usedC ? ` + ${fmtK(usedC)} Chase` : ""}${usedA ? ` + ${fmtK(usedA)} Amex` : ""} points</div>
+    <div class="hint">Points go where they're worth the most (${Object.values(usePts).map(c => esc(c.st.city)).join(", ") || "none"}), covering ${fmt$(saved)} of hotels;
+    everywhere else it's the best-value cash hotel. Left after flights and hotels: ${fmtK(remain.amex)} Amex · ${fmtK(remain.chase)} Chase.</div></div>`;
+
+  $("hpartners").innerHTML = `<thead><tr><th>Program</th><th>From</th><th>Ratio</th><th>Typical value</th><th>Good for</th></tr></thead><tbody>
+    <tr><td>World of Hyatt</td><td>Chase</td><td>1:1</td><td>1.5–2.5¢</td><td>Usually the best hotel transfer. Fixed award chart, Park Hyatts in Tokyo/Kyoto, Hyatt Regency/Place in SE Asia.</td></tr>
+    <tr><td>Marriott Bonvoy</td><td>Amex or Chase</td><td>1:1</td><td>~0.7–0.9¢</td><td>Rarely worth a transfer; 5th night free on award stays.</td></tr>
+    <tr><td>Hilton Honors</td><td>Amex</td><td>1:2</td><td>~0.5¢ per Hilton pt (≈1¢ per Amex pt)</td><td>OK for top-up; 5th night free. Conrad Tokyo can be decent.</td></tr>
+    <tr><td>IHG One Rewards</td><td>Chase</td><td>1:1</td><td>~0.5–0.7¢</td><td>Rarely worth it.</td></tr>
+    <tr><td>Choice Privileges</td><td>Amex</td><td>1:1</td><td>~0.6¢</td><td>Occasionally good in Japan (Choice has many hotels there).</td></tr>
+    <tr><td>Chase Travel</td><td>Chase</td><td>—</td><td>${H.portal.chase}¢</td><td>Any hotel, including independents. Set your card's rate in config.toml.</td></tr>
+    <tr><td>Amex Travel</td><td>Amex</td><td>—</td><td>${H.portal.amex}¢</td><td>Usually poor for hotels; flights are a better use.</td></tr></tbody>`;
+})();
+
+$("footer").innerHTML = `Data: ${esc(D.meta.cash_source)} (cash) · ${esc(D.meta.award_source)} (points) · ${esc(D.meta.hotel_source || "")} (hotels, ${D.meta.hotel_calls || 0} searches). Searches this run: ${D.meta.cash_calls} cash, ${D.meta.award_calls} award${D.meta.skipped ? `, ${D.meta.skipped} skipped to stay within budget` : ""}.
   Award prices change constantly: always confirm on the airline's site before transferring points, since transfers can't be undone.`;
 </script>
 </body>

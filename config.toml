@@ -25,6 +25,7 @@ alert_score = 80
 # Results are cached on disk for `cache_hours`, so re-running is free.
 max_cash_searches = 300     # SerpApi (1 credit each). A full run uses ~260.
 max_award_calls = 40        # seats.aero (Pro: 1,000/day)
+max_hotel_searches = 45     # SerpApi hotel searches (9 stays x 5 = 45)
 cache_hours = 20
 
 # ---------------------------------------------------------------------------
@@ -55,7 +56,7 @@ search = ["cash", "award"]
 id = "asia_hops"
 name = "Getting around Asia (cash)"
 # Each pair is "FROM-TO"; the tool checks cheap one-way fares in the date window.
-pairs = ["TPE-SGN", "TPE-BKK", "TPE-MNL", "SGN-BKK", "BKK-SGN", "SGN-NRT", "BKK-NRT", "SGN-KIX", "TPE-NRT", "MNL-NRT"]
+pairs = ["TPE-SGN", "TPE-BKK", "TPE-MNL", "SGN-BKK", "BKK-SGN", "SGN-NRT", "BKK-NRT", "SGN-KIX", "TPE-NRT", "MNL-NRT", "BKK-HAN", "HAN-NRT"]
 dates = ["2027-03-10", "2027-03-28"]
 date_step = 9               # check every 9th day (cheap hops don't move much)
 cabin = "economy"
@@ -87,3 +88,78 @@ cabins = ["economy", "business"]
 # a "good" or "ok" season for that destination unless this is true.
 include_off_season = false
 destinations = ["TPE", "TYO", "BKK", "SGN", "HAN", "PNH", "MNL", "DPS", "SIN", "KUL", "MGA", "SJO", "GUA", "MEX", "CUN", "LIM", "BOG", "SCL", "EZE", "UIO", "LIS", "BCN", "ATH"]
+
+# ---------------------------------------------------------------------------
+# Hotels (Google Hotels via the same SerpApi key)
+# Each stay runs 1 general search + 1 per chain in chain_queries.
+# ---------------------------------------------------------------------------
+[hotels]
+adults = 1
+hotel_class = "3,4,5"        # star ratings to include
+min_rating = 3.8             # Google review score
+chain_queries = ["Hyatt", "Marriott", "Hilton", "IHG"]
+# What a point is worth when you book through the card's own travel site.
+# Chase depends on your card (1.0 standard; up to 1.5-2x with Sapphire "Points Boost"
+# or older Sapphire Reserve points). Amex Travel pays 0.7c for hotels.
+chase_portal_cpp = 1.0
+amex_portal_cpp = 0.7
+# Only recommend points when you get at least this many cents per point.
+points_worth_it_cpp = 1.3
+
+[[hotels.stays]]
+id = "taipei"
+city = "Taipei"
+check_in = "2027-03-06"
+nights = 4
+
+[[hotels.stays]]
+id = "saigon"
+city = "Ho Chi Minh City"
+check_in = "2027-03-10"
+nights = 3
+
+[[hotels.stays]]
+id = "bangkok"
+city = "Bangkok"
+check_in = "2027-03-13"
+nights = 3
+
+[[hotels.stays]]
+id = "hanoi"
+city = "Hanoi"
+check_in = "2027-03-16"
+nights = 5
+
+[[hotels.stays]]
+id = "tokyo"
+city = "Tokyo"
+check_in = "2027-03-21"
+nights = 5
+
+[[hotels.stays]]
+id = "kyoto"
+city = "Kyoto"
+check_in = "2027-03-26"
+nights = 3
+
+[[hotels.stays]]
+id = "osaka"
+city = "Osaka"
+check_in = "2027-03-29"
+nights = 2
+
+[[hotels.stays]]
+id = "granada"
+city = "Granada"
+query = "Granada, Nicaragua"
+region = "nicaragua"
+check_in = "2027-04-08"
+nights = 4
+
+[[hotels.stays]]
+id = "sanjuan"
+city = "San Juan del Sur"
+query = "San Juan del Sur, Nicaragua"
+region = "nicaragua"
+check_in = "2027-04-12"
+nights = 4
