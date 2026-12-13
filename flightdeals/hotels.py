@@ -163,7 +163,7 @@ def score_hotels(hotels, cfg):
     return hotels
 
 
-def run_hotels(cfg, provider, errors):
+def run_hotels(cfg, provider, errors, paused=None):
     """Search every stay in config: one general query plus one per hotel chain."""
     import datetime as dt
     hc = cfg.get("hotels", {})
@@ -183,7 +183,12 @@ def run_hotels(cfg, provider, errors):
                 got = provider.search(stay, q, stay["check_in"], check_out, nights,
                                       hc.get("adults", 1), hc.get("hotel_class", "3,4,5"))
             except Exception as e:
-                errors.append(str(e))
+                from .providers.http import RateLimited
+                if isinstance(e, RateLimited):
+                    if paused is not None:
+                        paused.append(q)
+                else:
+                    errors.append(str(e))
                 continue
             for h in got:
                 if h.rating is not None and h.rating < hc.get("min_rating", 3.8):

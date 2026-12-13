@@ -209,7 +209,16 @@ function pickHTML(f) {
 $("subtitle").textContent = `From Portland (PDX) · updated ${D.generated} · ${D.total_fares.toLocaleString()} fares checked`;
 if (D.meta.sample) {
   $("banner").innerHTML = `<div class="banner"><b>Sample data.</b> These prices are made up so you can see how the tool works.
-    Live prices appear once ${D.meta.missing.join(" and ")} ${D.meta.missing.length > 1 ? "keys are" : "key is"} added.</div>`;
+    Real prices appear once the SerpApi and/or seats.aero keys are added.</div>`;
+}
+const OFF = {"SerpApi": "cash flight prices and hotels", "seats.aero": "points (award) seats"};
+if (D.meta.off && D.meta.off.length) {
+  $("banner").innerHTML += `<div class="banner"><b>Not connected: ${D.meta.off.join(", ")}.</b>
+    No ${D.meta.off.map(o => OFF[o]).join(" or ")} in this run; that part is left out rather than guessed.</div>`;
+}
+if (D.meta.paused) {
+  $("banner").innerHTML += `<div class="banner"><b>Partial results.</b> SerpApi's search limit was reached with ${D.meta.paused} searches still to do.
+    ${D.meta.resume_at ? `Run again after ${D.meta.resume_at}: finished searches are saved and won't be repeated.` : "Your monthly allowance is used up."}</div>`;
 }
 if (D.meta.errors && D.meta.errors.length) {
   $("banner").innerHTML += `<div class="banner"><b>${D.meta.errors.length} search(es) failed.</b> ${esc(D.meta.errors[0])}</div>`;

@@ -10,9 +10,10 @@ class SerpApiCash:
     name = "serpapi"
     live = True
 
-    def __init__(self, key, cache_hours=20):
+    def __init__(self, key, cache_hours=20, limiter=None):
         self.key = key
         self.cache_hours = cache_hours
+        self.limiter = limiter
         self.calls = 0       # paid calls this run (cache hits are free)
 
     def search(self, leg, origins, destinations, depart, cabin, trip="oneway", return_date=None):
@@ -28,7 +29,7 @@ class SerpApiCash:
         }
         if trip == "roundtrip":
             params["return_date"] = return_date
-        data, cached = get_json(URL, params, cache_hours=self.cache_hours)
+        data, cached = get_json(URL, params, cache_hours=self.cache_hours, limiter=self.limiter)
         if not cached:
             self.calls += 1
         if data.get("error"):

@@ -9,8 +9,8 @@ class SerpApiHotels:
     name = "serpapi"
     live = True
 
-    def __init__(self, key, cache_hours=20):
-        self.key, self.cache_hours, self.calls = key, cache_hours, 0
+    def __init__(self, key, cache_hours=20, limiter=None):
+        self.key, self.cache_hours, self.calls, self.limiter = key, cache_hours, 0, limiter
 
     def search(self, stay, query, check_in, check_out, nights, adults=1, hotel_class="3,4,5"):
         params = {"engine": "google_hotels", "q": query, "check_in_date": check_in,
@@ -18,7 +18,7 @@ class SerpApiHotels:
                   "gl": "us", "hl": "en", "api_key": self.key}
         if hotel_class:
             params["hotel_class"] = hotel_class
-        data, cached = get_json(URL, params, cache_hours=self.cache_hours)
+        data, cached = get_json(URL, params, cache_hours=self.cache_hours, limiter=self.limiter)
         if not cached:
             self.calls += 1
         if data.get("error"):

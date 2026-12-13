@@ -1,24 +1,26 @@
 """Command line: python -m flightdeals [options]"""
 import argparse
+import datetime as dt
 import json
-import os
 import sys
 
 from . import alerts, config, report, scoring
 from . import hotels as hotel_mod
-from .providers import get_hotel_provider, get_providers
+from .providers import get_all
 from .search import Runner
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="flightdeals", description="Find the best flight and award deals.")
+    p = argparse.ArgumentParser(prog="flightdeals", description="Find the best flight, award and hotel deals.")
     p.add_argument("--config", help="path to config.toml")
-    p.add_argument("--sample", action="store_true", help="use sample data even if API keys are set")
+    p.add_argument("--sample", action="store_true", help="use made-up sample data even if API keys are set")
     p.add_argument("--legs", help="comma-separated leg ids to search (default: all)")
     p.add_argument("--no-explore", action="store_true", help="skip the flexible-date explorer")
     p.add_argument("--explore-only", action="store_true", help="only run the explorer")
     p.add_argument("--no-hotels", action="store_true", help="skip hotel searches")
     p.add_argument("--hotels-only", action="store_true", help="only search hotels")
+    p.add_argument("--wait", action="store_true",
+                   help="if SerpApi's hourly limit is hit, wait and keep going instead of stopping")
     p.add_argument("--max-cash", type=int, help="override the cash-search budget for this run")
     p.add_argument("--out", default=str(config.ROOT / "output" / "dashboard.html"))
     p.add_argument("--top", type=int, default=5, help="picks to print per leg")
@@ -28,14 +30,30 @@ def main(argv=None):
     cfg = config.load(args.config)
     if args.max_cash is not None:
         cfg["budget"]["max_cash_searches"] = args.max_cash
-    cash, award = get_providers(args.sample, cfg["budget"].get("cache_hours", 20))
-    missing = [n for n, prov in (("SerpApi", cash), ("seats.aero", award)) if not prov.live]
-    if missing:
-        print(f"Using SAMPLE data for: {', '.join(missing)} (no API key set).\n")
+    src = get_all(cfg, args.sample, args.wait)
+    cash, award, hotel_prov, limiter = src["cash"], src["award"], src["hotels"], src["limiter"]
+
+    if src["mode"] == "sample":
+        print("No API keys set: using made-up SAMPLE data.\n")
+    for name in src["off"]:
+        what = "cash flight prices and hotels" if name == "SerpApi" else "points (award) seats"
+        print(f"{name} not connected: skipping {what}.")
+    acct = src["account"] or {}
+    if acct.get("error"):
+        print(f"Couldn't read SerpApi account limits ({acct['error']}); assuming "
+              f"{limiter.per_hour}/hour.")
+    elif acct:
+        print(f"SerpApi: {acct.get('month_left')} searches left this month, "
+              f"{acct.get('this_hour') or 0} of {acct.get('per_hour')} used this hour.")
 
     runner = Runner(cfg, cash, award)
-    fares = []
-    if not args.explore_only and not args.hotels_only:
+    fares, hotel_list, hotel_paused, hotel_skipped = [], [], [], 0
+    do_legs = not args.explore_only and not args.hotels_only
+    do_hotels = not args.no_hotels and not args.legs and not args.explore_only and hotel_prov
+    do_explore = not args.no_explore and not args.legs and not args.hotels_only
+
+    # Most urgent first, so if the hourly limit is reached it's the explorer that waits.
+    if do_legs:
         wanted = set(args.legs.split(",")) if args.legs else None
         for leg in cfg["legs"]:
             if wanted and leg["id"] not in wanted:
@@ -43,30 +61,25 @@ def main(argv=None):
             got = runner.run_leg(leg)
             print(f"  {leg['name']}: {len(got)} fares")
             fares += got
-    if not args.no_explore and not args.legs and not args.hotels_only:
+    if do_hotels:
+        hotel_list, hotel_skipped = hotel_mod.run_hotels(cfg, hotel_prov, runner.errors, hotel_paused)
+        hotel_list = hotel_mod.score_hotels(hotel_list, cfg)
+        print(f"  Hotels: {len(hotel_list)} properties")
+    if do_explore:
         got = runner.run_explore()
         print(f"  Flexible-date explorer: {len(got)} fares")
         fares += got
 
     fares = scoring.score_all(fares, cfg)
 
-    hotel_prov = get_hotel_provider(args.sample, cfg["budget"].get("cache_hours", 20))
-    hotel_list, hotel_skipped = [], 0
-    if not args.no_hotels and not args.legs and not args.explore_only:
-        hotel_list, hotel_skipped = hotel_mod.run_hotels(cfg, hotel_prov, runner.errors)
-        hotel_list = hotel_mod.score_hotels(hotel_list, cfg)
-        print(f"  Hotels: {len(hotel_list)} properties")
-
     # Terminal summary
     best = scoring.best_per(fares, lambda f: f.leg, args.top)
     for leg in cfg["legs"] + [{"id": "explore", "name": "Flexible-date explorer"}]:
         picks = best.get(leg["id"])
-        if not picks:
-            continue
-        print(f"\n== {leg['name']} ==")
-        for f in picks:
-            print("  " + alerts.describe(f))
-
+        if picks:
+            print(f"\n== {leg['name']} ==")
+            for f in picks:
+                print("  " + alerts.describe(f))
     if hotel_list:
         print("\n== Hotels: top pick per stay ==")
         for picks in scoring.best_per(hotel_list, lambda h: h.stay, 1).values():
@@ -79,22 +92,41 @@ def main(argv=None):
         print(f"\n** {len(new)} new deal(s) since last run **")
         for f, why in new[:15]:
             print(f"  ({why}) " + alerts.describe(f))
+    (config.ROOT / "output").mkdir(exist_ok=True)
     with open(config.ROOT / "output" / "alerts.json", "w") as fh:
         json.dump([{"why": why, **f.to_dict()} for f, why in new], fh, indent=1)
 
+    paused = runner.paused + len(hotel_paused)
+    resume = None
+    if paused and limiter and limiter.resume_at:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo(cfg.get("traveler", {}).get("timezone", "America/Los_Angeles"))
+        resume = dt.datetime.fromtimestamp(limiter.resume_at, tz).strftime("%-I:%M %p %Z")
+    live = src["mode"] == "live"
     meta = {
-        "sample": bool(missing), "missing": missing,
-        "cash_source": "Google Flights via SerpApi" if cash.live else "sample data",
-        "award_source": "seats.aero" if award.live else "sample data",
-        "cash_calls": cash.calls, "award_calls": award.calls,
-        "skipped": runner.skipped, "errors": runner.errors[:5],
-        "hotel_source": "Google Hotels via SerpApi" if hotel_prov.live else "sample data",
-        "hotel_calls": hotel_prov.calls, "hotel_skipped": hotel_skipped,
+        "sample": src["mode"] == "sample", "off": src["off"],
+        "cash_source": "Google Flights via SerpApi" if live and cash else "sample data" if not live else "not connected",
+        "award_source": "seats.aero" if live and award else "sample data" if not live else "not connected",
+        "hotel_source": "Google Hotels via SerpApi" if live and hotel_prov else "sample data" if not live else "not connected",
+        "cash_calls": cash.calls if cash else 0, "award_calls": award.calls if award else 0,
+        "hotel_calls": hotel_prov.calls if hotel_prov else 0,
+        "skipped": runner.skipped, "hotel_skipped": hotel_skipped,
+        "paused": paused, "resume_at": resume,
+        "monthly_left": limiter.monthly_left if limiter else None,
+        "errors": runner.errors[:5],
     }
     out = report.write(fares, cfg, args.out, meta, hotel_list)
     print(f"\nDashboard: {out}")
-    print(f"Searches: {cash.calls} cash, {award.calls} award"
-          + (f", {runner.skipped} skipped (budget)" if runner.skipped else ""))
+    print(f"Searches made: {meta['cash_calls']} flight, {meta['hotel_calls']} hotel, {meta['award_calls']} award"
+          + (f"; {runner.skipped + hotel_skipped} skipped (run budget)" if runner.skipped + hotel_skipped else ""))
+    if paused:
+        why = "monthly allowance is used up" if limiter and limiter.monthly_left is not None and limiter.monthly_left <= 0 \
+            else f"hourly limit ({limiter.per_hour}/hour) was reached"
+        print(f"\nPaused: SerpApi's {why}, so {paused} searches are still to do.")
+        if resume:
+            print(f"Run the same command again after {resume}: finished searches are cached for "
+                  f"{cfg['budget'].get('cache_hours', 20)}h and won't be repeated or charged again."
+                  " (Or use --wait to have it wait and continue on its own.)")
     if runner.errors:
         print(f"{len(runner.errors)} search error(s); first: {runner.errors[0]}", file=sys.stderr)
     return 0

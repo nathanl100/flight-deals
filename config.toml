@@ -3,6 +3,7 @@
 
 [traveler]
 home = "PDX"
+timezone = "America/Los_Angeles"   # for times shown in messages
 # Airports you'd be willing to start from, with the rough cash cost (USD, one way)
 # of getting there from home. That cost is added to every fare starting there.
 positioning = { PDX = 0, SEA = 90, SFO = 130, LAX = 140, YVR = 150 }
@@ -26,6 +27,9 @@ alert_score = 80
 max_cash_searches = 300     # SerpApi (1 credit each). A full run uses ~260.
 max_award_calls = 40        # seats.aero (Pro: 1,000/day)
 max_hotel_searches = 45     # SerpApi hotel searches (9 stays x 5 = 45)
+# SerpApi's hourly limit is read from your account automatically; this is the
+# fallback if that check fails (Starter plan = 200/hour, Free = 50/hour).
+serpapi_per_hour = 200
 cache_hours = 20
 
 # ---------------------------------------------------------------------------

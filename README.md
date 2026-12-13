@@ -32,6 +32,21 @@ proxy adds to every request to seats.aero, so the code only needs a placeholder:
 environment's variables as `SERPAPI_API_KEY`, because SerpApi takes the key in the URL
 and the proxy can't add that.
 
+## API limits and partial runs
+
+- **Missing key:** if only one key is set, the part that needs the other is switched off
+  (and the dashboard says so) instead of showing made-up prices. With no keys at all,
+  everything runs on sample data as a demo.
+- **SerpApi hourly limit:** the tool reads your plan's hourly limit and what's left this month
+  from SerpApi's account endpoint, which doesn't use up a search. When the hour's limit is
+  reached it stops, shows what's done, and tells you when to run again. Finished searches are
+  cached for 20 hours, so the re-run picks up where it left off without paying twice.
+  `--wait` makes it wait and continue on its own instead.
+- **Order:** trip flights, then hotels, then the flexible-date explorer, so if the limit is hit
+  it's the least urgent part that waits.
+- **Suggested schedule on Starter ($25/mo, 1,000 searches):** trip flights and hotels weekly
+  (`--no-explore`, ~170 searches), the explorer monthly (`--explore-only`, ~140).
+
 ## What it searches (edit `config.toml`)
 
 | Leg | What | Dates |

@@ -62,29 +62,32 @@ class Runner:
         b = cfg.get("budget", {})
         self.max_cash = b.get("max_cash_searches", 120)
         self.max_award = b.get("max_award_calls", 40)
-        self.skipped = 0
+        self.skipped = 0   # over this run's budget
+        self.paused = 0    # over the plan's hourly/monthly limit
         self.errors = []
 
     # -- budget-aware wrappers ------------------------------------------------
-    def _cash(self, *args, **kw):
-        if self.cash.calls >= self.max_cash:
+    def _call(self, provider, limit, *args, **kw):
+        from .providers.http import RateLimited
+        if provider is None:          # that data source isn't connected
+            return []
+        if provider.calls >= limit:   # this run's own budget
             self.skipped += 1
             return []
         try:
-            return self.cash.search(*args, **kw)
-        except Exception as e:  # keep going; report at the end
+            return provider.search(*args, **kw)
+        except RateLimited:           # plan's hourly/monthly limit: resume on the next run
+            self.paused += 1
+            return []
+        except Exception as e:        # keep going; report at the end
             self.errors.append(str(e))
             return []
 
+    def _cash(self, *args, **kw):
+        return self._call(self.cash, self.max_cash, *args, **kw)
+
     def _award(self, *args, **kw):
-        if self.award.calls >= self.max_award:
-            self.skipped += 1
-            return []
-        try:
-            return self.award.search(*args, **kw)
-        except Exception as e:
-            self.errors.append(str(e))
-            return []
+        return self._call(self.award, self.max_award, *args, **kw)
 
     # -- trip legs --------------------------------------------------------------
     def run_leg(self, leg):
