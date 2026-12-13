@@ -109,3 +109,15 @@ def best_per(fares, keyfn, n=1):
         if len(out[k]) < n:
             out[k].append(f)
     return out
+
+
+def pinned(fares, leg, shown=()):
+    """Best fare to each of the leg's `always_show` destinations not already in `shown`."""
+    out = []
+    for code in leg.get("always_show", []):
+        if any(f.destination == code for f in shown):
+            continue
+        f = next((f for f in fares if f.leg == leg["id"] and f.destination == code), None)
+        if f:
+            out.append(f)
+    return out

@@ -80,6 +80,8 @@ def main(argv=None):
             print(f"\n== {leg['name']} ==")
             for f in picks:
                 print("  " + alerts.describe(f))
+            for f in scoring.pinned(fares, leg, picks):
+                print("  (always shown) " + alerts.describe(f))
     if hotel_list:
         print("\n== Hotels: top pick per stay ==")
         for picks in scoring.best_per(hotel_list, lambda h: h.stay, 1).values():

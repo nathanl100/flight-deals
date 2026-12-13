@@ -21,17 +21,25 @@ def _slim(f):
     return d
 
 
-def _select(fares, per_leg=150, per_cell=2):
-    """Keep the dashboard light: top fares per leg, and the best few per explorer cell."""
+def _select(fares, legs=(), per_leg=150, per_cell=2):
+    """Keep the dashboard light: top cash and award fares per leg, and the best few per explorer cell,
+    plus the best fare to each leg's `always_show` destinations."""
     from collections import Counter
+    from . import scoring
     seen = Counter()
     out = []
     for f in fares:  # sorted by score
-        k = (f.leg, f.group, f.depart[:7], f.cabin, f.kind) if f.leg == "explore" else (f.leg,)
+        # Cash and awards get separate quotas, so a leg with many cash fares still shows its awards.
+        k = (f.leg, f.group, f.depart[:7], f.cabin, f.kind) if f.leg == "explore" else (f.leg, f.kind)
         limit = per_cell if f.leg == "explore" else per_leg
         if seen[k] < limit:
             seen[k] += 1
             out.append(f)
+    kept = set(map(id, out))
+    for leg in legs:
+        extra = [f for f in scoring.pinned(fares, leg) if id(f) not in kept]
+        out.extend(extra)
+        kept.update(map(id, extra))
     return out
 
 
@@ -94,14 +102,14 @@ def write(fares, cfg, path, meta, hotels=()):
         "generated": dt.datetime.now().strftime("%b %d, %Y %H:%M"),
         "meta": meta,
         "legs": [{"id": l["id"], "name": l["name"], "dates": l["dates"], "cabin": l.get("cabin"),
-                  "trip": l.get("trip", "oneway")} for l in cfg["legs"]],
+                  "trip": l.get("trip", "oneway"), "always_show": l.get("always_show", [])} for l in cfg["legs"]],
         "balances": balances, "pools": pools,
         "alert_score": cfg.get("scoring", {}).get("alert_score", 80),
         "explore": {"rows": explore_rows, "months": ex.get("months", []),
                     "cabins": ex.get("cabins", ["economy"]), "stay": ex.get("stay_days", 14)},
         "seasons": seasons,
         "regions": data.REGION_NAMES,
-        "fares": [_slim(f) for f in _select(fares)],
+        "fares": [_slim(f) for f in _select(fares, cfg["legs"])],
         "total_fares": len(fares),
         "hotels": _hotels_payload(hotels, cfg),
     }

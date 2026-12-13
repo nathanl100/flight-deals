@@ -247,6 +247,12 @@ $("legs").innerHTML = D.legs.map(l => {
     if (seen.has(k)) continue; seen.add(k); top.push(f);
     if (top.length === 3) break;
   }
+  // Destinations this leg always lists: add the best one if it isn't in the top picks.
+  for (const code of l.always_show || []) {
+    if (top.some(f => f.destination === code)) continue;
+    const f = fs.find(f => f.destination === code);   // already the best by score
+    if (f) top.push(f);
+  }
   const bestCash = fs.filter(f => f.kind === "cash").sort((a, z) => a.price_usd - z.price_usd)[0];
   const bestAward = fs.filter(f => f.kind === "award" && f.affordable)[0];
   planPicks.push(fs);

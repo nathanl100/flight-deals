@@ -77,6 +77,8 @@ cabin = "economy"
 trip = "roundtrip"
 stay_days = [7, 10]
 search = ["cash", "award"]
+# Destinations whose best option is always listed for this leg, even outside the top picks.
+always_show = ["MGA"]
 # Fly home to PDX from Boise after the wedding, not counted here.
 
 # ---------------------------------------------------------------------------

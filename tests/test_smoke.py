@@ -33,6 +33,14 @@ class Smoke(unittest.TestCase):
         self.assertGreater(ok.score, broke.score)
         self.assertGreater(ok.cpp, 3)
 
+    def test_always_show(self):
+        leg = {"id": "latam", "always_show": ["MGA"]}
+        fares = [Fare("latam", "cash", "PDX", d, "2027-04-07", "economy", price_usd=p, score=sc)
+                 for d, p, sc in [("BOG", 450, 90), ("SJO", 500, 80), ("MGA", 800, 40), ("MGA", 900, 30)]]
+        picks = scoring.best_per(fares, lambda f: f.leg, 2)["latam"]
+        self.assertEqual([f.price_usd for f in scoring.pinned(fares, leg, picks)], [800])
+        self.assertEqual(scoring.pinned(fares, leg, fares), [])
+
 
 if __name__ == "__main__":
     unittest.main()
