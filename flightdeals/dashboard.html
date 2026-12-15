@@ -250,7 +250,7 @@ $("legs").innerHTML = D.legs.map(l => {
   }
   const bestCash = fs.filter(f => f.kind === "cash").sort((a, z) => a.price_usd - z.price_usd)[0];
   const bestAward = fs.filter(f => f.kind === "award" && f.affordable)[0];
-  if (l.in_plan !== false && l.trip !== "multicity") planPicks.push(fs);
+  if (l.in_plan !== false && l.trip !== "multicity") planPicks.push({l, fs});
   let vs = "";
   if (bestCash && bestAward) {
     vs = `<div class="vs"><b>Points or cash?</b> Cheapest cash: ${fmt$(bestCash.price_usd)} (${bestCash.destination}, ${fdate(bestCash.depart)}).
@@ -269,22 +269,36 @@ $("legs").innerHTML = D.legs.map(l => {
   const left = {amex: b.amex || 0, chase: b.chase || 0, alaska: b.alaska || 0};
   // Spend Alaska, then Amex; keep Chase for last because it's the only route to Hyatt.
   const rank = {alaska: 0, amex: 1, chase: 2};
+  // Card points needed, using each card's transfer ratio (e.g. Amex -> Aeromexico 1:1.6).
+  const ratio = (f, c) => ((D.pools[f.program] || {}).ratios || {})[c] || 1;
+  const cardPts = f => {
+    const cards = (D.pools[f.program] || {}).cards || [];
+    return f.points / Math.max(1, ...cards.map(c => ratio(f, c)));
+  };
   function fund(f) {
     const cards = ((D.pools[f.program] || {}).cards || []).slice().sort((a, z) => (rank[a] ?? 3) - (rank[z] ?? 3));
-    if (cards.reduce((n, c) => n + (left[c] || 0), 0) < f.points) return null;
+    if (cards.reduce((n, c) => n + (left[c] || 0) * ratio(f, c), 0) < f.points) return null;
     let need = f.points; const used = [];
-    for (const c of cards) { const take = Math.min(left[c] || 0, need); if (take > 0) { left[c] -= take; need -= take; used.push(`${fmtK(take)} ${c}`); } }
+    for (const c of cards) {
+      const take = Math.min(left[c] || 0, Math.ceil(need / ratio(f, c)));
+      if (take > 0) { left[c] -= take; need -= take * ratio(f, c); used.push(`${fmtK(take)} ${c}`); }
+      if (need <= 0) break;
+    }
     return used;
   }
   // Per leg: compare each points option with that leg's best cash fare and use
   // points when they're worth at least MIN_CPP (leaning towards points when close).
   const MIN_CPP = 1.3;
   let cash = 0; const lines = [];
-  for (const fs of planPicks) {
+  for (const {l, fs} of planPicks) {
     const cashPick = fs.find(f => f.kind === "cash");
-    const awards = fs.filter(f => f.kind === "award").map(f => ({f,
-      val: cashPick ? (cashPick.price_usd - (f.price_usd || 0)) / f.points * 100 : (f.cpp || 0)}))
-      .filter(a => a.val >= MIN_CPP).sort((a, z) => z.val - a.val);
+    let awards = fs.filter(f => f.kind === "award").map(f => ({f,
+      val: cashPick ? (cashPick.price_usd - (f.price_usd || 0)) / cardPts(f) * 100 : (f.cpp || 0)}));
+    if (l.plan_program) {   // chosen in config.toml (e.g. for the better seat): cheapest of that program
+      awards = awards.filter(a => a.f.program === l.plan_program).sort((a, z) => a.f.points - z.f.points || a.f.depart.localeCompare(z.f.depart));
+    } else {
+      awards = awards.filter(a => a.val >= MIN_CPP).sort((a, z) => z.val - a.val);
+    }
     let done = false;
     for (const {f, val} of awards) {
       const used = fund(f);
@@ -292,7 +306,7 @@ $("legs").innerHTML = D.legs.map(l => {
       cash += f.price_usd || 0;
       const tax = f.price_usd == null ? "taxes" : fmt$(f.price_usd);
       const vsCash = cashPick ? `, ${val.toFixed(1)}¢/pt vs ${fmt$(cashPick.price_usd)} cash` : "";
-      lines.push(`${esc(legName(f.leg))}: ${fmtK(f.points)} ${esc(f.program_name)} (${used.join(" + ")}) + ${tax}, ${f.origin}→${f.destination} ${fdate(f.depart)}${f.return_date ? "–" + fdate(f.return_date) : ""}${vsCash}`);
+      lines.push(`${esc(legName(f.leg))}: ${fmtK(f.points)} ${esc(f.program_name)} (${used.join(" + ")}) + ${tax}, ${f.origin}→${f.destination} ${fdate(f.depart)}${f.return_date ? "–" + fdate(f.return_date) : ""}${vsCash}${l.plan_program ? " (chosen in config)" : ""}`);
       done = true; break;
     }
     if (!done && cashPick) {

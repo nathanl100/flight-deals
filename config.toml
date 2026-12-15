@@ -59,6 +59,8 @@ dates = ["2027-04-06", "2027-04-07"]
 cabin = "business"
 trip = "oneway"
 search = ["cash", "award"]
+# Alaska's nonstop has a real first-class recliner; Avianca's front seat has 33" legroom.
+plan_program = "alaska"
 
 [[legs]]
 id = "into_south"
@@ -99,10 +101,12 @@ id = "home"
 name = "Flying home from Peru"
 origins = ["LIM", "CUZ"]
 destinations = ["SFO", "LAX", "PDX", "SEA"]
-dates = ["2027-04-26", "2027-04-29"]
+dates = ["2027-04-29", "2027-05-01"]
 cabin = "business"
 trip = "oneway"
 search = ["cash", "award"]
+# Aeromexico: recliner to Mexico City, then the lie-flat 787 (AM646) to LAX.
+plan_program = "aeromexico"
 
 # ---------------------------------------------------------------------------
 # Flexible-date explorer: "when is the best time to go anywhere I like?"
@@ -191,4 +195,4 @@ city = "Lima"
 query = "Miraflores, Lima"
 region = "south_america"
 check_in = "2027-04-25"
-nights = 3
+nights = 5   # flying home Apr 30; move nights to Cusco / Sacred Valley if you prefer

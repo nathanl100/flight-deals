@@ -17,6 +17,11 @@ def _int(v):
         return None
 
 
+# Rough exchange rates for taxes charged in other currencies (good enough to
+# compare options; the booking site shows the exact amount).
+USD_PER = {"USD": 1.0, "CAD": 0.72, "MXN": 0.055, "EUR": 1.08, "GBP": 1.27, "COP": 0.00025, "PEN": 0.27, "BRL": 0.18}
+
+
 class SeatsAeroAward:
     name = "seats.aero"
     live = True
@@ -67,7 +72,8 @@ class SeatsAeroAward:
                     continue
                 taxes = _int(r.get(f"{L}TotalTaxes"))
                 # Taxes are reported in the currency's minor unit (cents).
-                taxes_usd = taxes / 100 if taxes is not None and r.get("TaxesCurrency", "USD") == "USD" else None
+                rate = USD_PER.get(r.get("TaxesCurrency") or "USD")
+                taxes_usd = round(taxes / 100 * rate, 2) if taxes is not None and rate else None
                 fares.append(Fare(
                     leg=leg, kind="award", origin=o, destination=d, depart=date, cabin=cabin,
                     points=pts, program=program, price_usd=taxes_usd,
