@@ -26,7 +26,7 @@ alert_score = 80
 # Results are cached on disk for `cache_hours`, so re-running is free.
 max_cash_searches = 150     # SerpApi (1 credit each). The trip legs use ~55; the explorer ~100.
 max_award_calls = 80        # seats.aero (Pro: 1,000/day). A full run uses ~45.
-max_hotel_searches = 30     # SerpApi hotel searches (6 stays x 5 = 30)
+max_hotel_searches = 35     # SerpApi hotel searches (7 stays x 5 = 35)
 # SerpApi's hourly limit is read from your account automatically; this is the
 # fallback if that check fails (Starter plan = 200/hour, Free = 50/hour).
 serpapi_per_hour = 200
@@ -135,6 +135,16 @@ chase_portal_cpp = 1.0
 amex_portal_cpp = 0.7
 # Only recommend points when you get at least this many cents per point.
 points_worth_it_cpp = 1.3
+
+# Alaska lands at GUA ~12:15am on Apr 7, so the airport-hotel room is booked
+# for the night of Apr 6 (check-in Apr 6) to be held when you walk in.
+[[hotels.stays]]
+id = "gua_airport"
+city = "Guatemala City (arrival night)"
+query = "hotels near La Aurora International Airport, Guatemala City"
+region = "central_america"
+check_in = "2027-04-06"
+nights = 1
 
 # Apr 10: overnight Acatenango hike from Antigua (camp, no hotel).
 [[hotels.stays]]
