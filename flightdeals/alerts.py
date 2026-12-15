@@ -35,7 +35,7 @@ def find_new_deals(fares, threshold, live_only=False):
 
 def describe(f):
     from . import data
-    cost = (f"{f.points:,} {data.program_name(f.program)} pts + ${f.price_usd or 0:,.0f}"
+    cost = (f"{f.points:,} {data.program_name(f.program)} pts + " + (f"${f.price_usd:,.0f}" if f.price_usd is not None else "taxes")
             if f.kind == "award" else f"${f.price_usd:,.0f}")
     when = f.depart + (f" → {f.return_date}" if f.return_date else "")
     where = f.route or f"{f.origin}→{f.destination} ({data.city(f.destination)})"

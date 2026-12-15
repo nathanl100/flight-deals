@@ -6,18 +6,18 @@ home = "PDX"
 timezone = "America/Los_Angeles"   # for times shown in messages
 # Airports you'd be willing to start from, with the rough cash cost (USD, one way)
 # of getting there from home. That cost is added to every fare starting there.
-positioning = { PDX = 0, SEA = 90, SFO = 130, LAX = 140, YVR = 150 }
+positioning = { PDX = 0, SEA = 90, SFO = 80, LAX = 105, YVR = 150 }
 
 [points]
 # Current balances. Amex and Chase can both move to Aeroplan / Flying Blue /
 # Virgin Atlantic etc., so they are pooled per program automatically.
 amex = 120000
 chase = 60000
-alaska = 40000
+alaska = 50000
 
 [scoring]
 # How much you like each region (1.0 = love it, lower = only if it's a deal).
-region_weights = { south_america = 1.0, nicaragua = 1.0, central_america = 0.95, mexico = 0.9, europe = 0.6 }
+region_weights = { south_america = 1.0, central_america = 1.0, nicaragua = 0.9, mexico = 0.9, europe = 0.6 }
 # A score of 80+ is flagged as a deal and shows up in alerts.
 alert_score = 80
 
@@ -26,61 +26,48 @@ alert_score = 80
 # Results are cached on disk for `cache_hours`, so re-running is free.
 max_cash_searches = 150     # SerpApi (1 credit each). The trip legs use ~55; the explorer ~100.
 max_award_calls = 80        # seats.aero (Pro: 1,000/day). A full run uses ~45.
-max_hotel_searches = 35     # SerpApi hotel searches (7 stays x 5 = 35)
+max_hotel_searches = 30     # SerpApi hotel searches (6 stays x 5 = 30)
 # SerpApi's hourly limit is read from your account automatically; this is the
 # fallback if that check fails (Starter plan = 200/hour, Free = 50/hour).
 serpapi_per_hour = 200
 cache_hours = 20
 
 # ---------------------------------------------------------------------------
-# The April trip: a week in Central America (or Mexico), then Colombia ->
-# Ecuador -> Peru, flying home from Lima. Leave Apr 6-7, back ~Apr 28.
+# The April trip (tentative): a week in Guatemala (Antigua, Acatenango, Lake
+# Atitlan), then Colombia -> Ecuador -> Peru, flying home from Lima.
+# Economy PDX -> LA/SF and back on cash; business on the longer flights.
 # ---------------------------------------------------------------------------
 
 [[legs]]
 id = "whole_trip"
-name = "Whole trip as one cash ticket (economy)"
-# Google Flights prices multi-city tickets as one fare, usually far cheaper than
-# separate one-ways. Every stopover x every way into South America is priced.
+name = "For comparison: whole trip as one cash ticket (economy)"
 trip = "multicity"
 cabin = "economy"
 search = ["cash"]
-stops = ["MGA", "PTY", "SJO", "SAL", "GUA", "MEX"]
-entries = ["BOG", "MDE"]
+stops = ["GUA"]
+entries = ["MDE", "BOG"]
 pattern = [["PDX", "{stop}", "2027-04-07"], ["{stop}", "{entry}", "2027-04-13"], ["LIM", "PDX", "2027-04-28"]]
 
 [[legs]]
 id = "to_central"
-name = "To Central America / Mexico"
-origins = ["PDX", "SEA", "SFO", "LAX", "YVR"]
-destinations = ["MGA", "PTY", "SJO", "LIR", "SAL", "GUA", "MEX"]
-dates = ["2027-04-05", "2027-04-08"]
-date_step = 3
+name = "To Guatemala"
+# Starting in LA/SF means a cheap economy flight there first (the positioning
+# cost above is added). Aeroplan 25k and Alaska 40k are nonstop from LAX.
+origins = ["LAX", "SFO", "PDX"]
+destinations = ["GUA"]
+dates = ["2027-04-06", "2027-04-07"]
 cabin = "business"
 trip = "oneway"
 search = ["cash", "award"]
 
 [[legs]]
-id = "to_managua"
-name = "Connection into Managua (points)"
-# seats.aero doesn't list West Coast -> Managua as one route; these are the
-# connecting flights (Aeroplan books LA -> San Salvador -> Managua as one ticket).
-origins = ["SAL", "PTY", "IAH", "MIA"]
-destinations = ["MGA"]
-dates = ["2027-04-05", "2027-04-08"]
-cabin = "business"
-trip = "oneway"
-search = ["award"]
-in_plan = false   # a connection, not a leg of its own
-
-[[legs]]
 id = "into_south"
-name = "Central America -> Colombia / Ecuador / Peru"
-origins = ["MGA", "PTY", "SJO", "SAL", "GUA", "MEX"]
-destinations = ["BOG", "MDE", "CTG", "UIO", "LIM"]
-dates = ["2027-04-11", "2027-04-15"]
-date_step = 4
-cabin = "business"
+name = "Guatemala -> Colombia"
+# Wingo flies GUA -> MDE nonstop (under 3h), so economy is fine here.
+origins = ["GUA"]
+destinations = ["MDE", "BOG", "CTG"]
+dates = ["2027-04-12", "2027-04-14"]
+cabin = "economy"
 trip = "oneway"
 search = ["cash", "award"]
 
@@ -96,9 +83,9 @@ search = ["cash"]
 
 [[legs]]
 id = "home"
-name = "Flying home from Peru / Ecuador / Colombia"
-origins = ["LIM", "CUZ", "UIO", "BOG"]
-destinations = ["PDX", "SEA", "SFO", "LAX", "YVR"]
+name = "Flying home from Peru"
+origins = ["LIM", "CUZ"]
+destinations = ["SFO", "LAX", "PDX", "SEA"]
 dates = ["2027-04-26", "2027-04-29"]
 cabin = "business"
 trip = "oneway"
@@ -136,29 +123,22 @@ amex_portal_cpp = 0.7
 # Only recommend points when you get at least this many cents per point.
 points_worth_it_cpp = 1.3
 
+# Apr 10: overnight Acatenango hike from Antigua (camp, no hotel).
 [[hotels.stays]]
-id = "granada"
-city = "Granada"
-query = "Granada, Nicaragua"
-region = "nicaragua"
-check_in = "2027-04-07"
-nights = 3
-
-[[hotels.stays]]
-id = "sanjuan"
-city = "San Juan del Sur"
-query = "San Juan del Sur, Nicaragua"
-region = "nicaragua"
-check_in = "2027-04-10"
-nights = 3
-
-[[hotels.stays]]
-id = "panama"
-city = "Panama City"
-query = "Casco Viejo, Panama City"
+id = "antigua"
+city = "Antigua"
+query = "Antigua Guatemala"
 region = "central_america"
 check_in = "2027-04-07"
-nights = 6
+nights = 3
+
+[[hotels.stays]]
+id = "atitlan"
+city = "Lake Atitlán"
+query = "Lake Atitlan, Guatemala"
+region = "central_america"
+check_in = "2027-04-11"
+nights = 2
 
 [[hotels.stays]]
 id = "medellin"

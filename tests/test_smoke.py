@@ -15,9 +15,9 @@ class Smoke(unittest.TestCase):
         self.assertEqual(cli.main(["--sample", "--out", str(out)]), 0)
         payload = json.loads(re.search(r"const D = (\{.*?\});\n", out.read_text(), re.S).group(1))
         legs = {f["leg"] for f in payload["fares"]}
-        self.assertTrue({"whole_trip", "to_central", "to_managua", "into_south", "south_hops", "home", "explore"} <= legs)
+        self.assertTrue({"whole_trip", "to_central", "into_south", "south_hops", "home", "explore"} <= legs)
         multi = [f for f in payload["fares"] if f["leg"] == "whole_trip"]
-        self.assertEqual(len(multi), 12)                     # 6 stopovers x 2 entry cities
+        self.assertEqual(len(multi), 2)                      # 1 stopover x 2 entry cities
         self.assertTrue(all("route" in f and f["trip"] == "multicity" for f in multi))
 
     def test_points_pooling(self):
