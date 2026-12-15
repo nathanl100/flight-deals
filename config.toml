@@ -67,6 +67,7 @@ name = "Guatemala -> Colombia"
 origins = ["GUA"]
 destinations = ["MDE", "BOG", "CTG"]
 dates = ["2027-04-12", "2027-04-14"]
+date_step = 1
 cabin = "economy"
 trip = "oneway"
 search = ["cash", "award"]

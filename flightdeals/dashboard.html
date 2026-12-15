@@ -276,21 +276,34 @@ $("legs").innerHTML = D.legs.map(l => {
     for (const c of cards) { const take = Math.min(left[c] || 0, need); if (take > 0) { left[c] -= take; need -= take; used.push(`${fmtK(take)} ${c}`); } }
     return used;
   }
+  // Per leg: compare each points option with that leg's best cash fare and use
+  // points when they're worth at least MIN_CPP (leaning towards points when close).
+  const MIN_CPP = 1.3;
   let cash = 0; const lines = [];
   for (const fs of planPicks) {
-    for (const f of fs) {     // sorted by score
-      if (f.kind === "cash") { cash += f.price_usd; lines.push(`${esc(legName(f.leg))}: ${fmt$(f.price_usd)} cash (${f.origin}→${f.destination}, ${fdate(f.depart)})`); break; }
+    const cashPick = fs.find(f => f.kind === "cash");
+    const awards = fs.filter(f => f.kind === "award").map(f => ({f,
+      val: cashPick ? (cashPick.price_usd - (f.price_usd || 0)) / f.points * 100 : (f.cpp || 0)}))
+      .filter(a => a.val >= MIN_CPP).sort((a, z) => z.val - a.val);
+    let done = false;
+    for (const {f, val} of awards) {
       const used = fund(f);
       if (!used) continue;
       cash += f.price_usd || 0;
-      lines.push(`${esc(legName(f.leg))}: ${fmtK(f.points)} ${esc(f.program_name)} (${used.join(" + ")}) + ${fmt$(f.price_usd || 0)}, ${f.origin}→${f.destination} ${fdate(f.depart)}${f.return_date ? "–" + fdate(f.return_date) : ""}`);
-      break;
+      const tax = f.price_usd == null ? "taxes" : fmt$(f.price_usd);
+      const vsCash = cashPick ? `, ${val.toFixed(1)}¢/pt vs ${fmt$(cashPick.price_usd)} cash` : "";
+      lines.push(`${esc(legName(f.leg))}: ${fmtK(f.points)} ${esc(f.program_name)} (${used.join(" + ")}) + ${tax}, ${f.origin}→${f.destination} ${fdate(f.depart)}${f.return_date ? "–" + fdate(f.return_date) : ""}${vsCash}`);
+      done = true; break;
+    }
+    if (!done && cashPick) {
+      cash += cashPick.price_usd;
+      lines.push(`${esc(legName(cashPick.leg))}: ${fmt$(cashPick.price_usd)} cash (${cashPick.origin}→${cashPick.destination}, ${fdate(cashPick.depart)}, ${esc(cashPick.airlines)})`);
     }
   }
   window.planLeft = left;
   const multi = D.legs.filter(l => l.trip === "multicity").map(l => (byLeg[l.id] || []).filter(f => f.kind === "cash").sort((a, z) => a.price_usd - z.price_usd)[0]).filter(Boolean);
   const multiLine = multi.map(f => `<div class="hint" style="margin-top:6px"><b>Or pay cash for one economy ticket:</b> ${fmt$(f.price_usd)} for ${esc(f.route)} (${esc(f.airlines)}).</div>`).join("");
-  $("plan").innerHTML = `<div class="stat"><div class="label">Best option for each leg that your points can cover together</div>
+  $("plan").innerHTML = `<div class="stat"><div class="label">Each leg: points when they're worth 1.3¢+ each against the cash fare, otherwise cash</div>
     <div class="num">${fmt$(cash)} cash + points</div>
     <div class="hint">${lines.join("<br>") || "No options found yet."}</div>
     <div class="hint" style="margin-top:6px">Left over: ${fmtK(left.amex)} Amex · ${fmtK(left.chase)} Chase · ${fmtK(left.alaska)} Alaska</div>
