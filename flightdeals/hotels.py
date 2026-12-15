@@ -105,6 +105,8 @@ class Hotel:
     best: dict = field(default_factory=dict)
     recommend: str = ""
     score: float = 0.0
+    lat: Optional[float] = None
+    lon: Optional[float] = None
 
     def to_dict(self):
         return asdict(self)
@@ -174,9 +176,11 @@ def run_hotels(cfg, provider, errors, paused=None):
     found = {}
     skipped = 0
     for stay in hc.get("stays", []):
+        stay_hotels = []
         nights = stay["nights"]
         check_out = (dt.date.fromisoformat(stay["check_in"]) + dt.timedelta(days=nights)).isoformat()
         where = stay.get("query", stay["city"])
+        general = set()
         for q in [f"hotels in {where}"] + [f"{c} hotels in {where}" for c in chains]:
             if provider.calls >= budget:
                 skipped += 1
@@ -202,7 +206,29 @@ def run_hotels(cfg, provider, errors, paused=None):
                 if h.stars is not None and h.stars < min_stars:
                     continue
                 h.brand = detect_brand(h.name, stay.get("region", ""))
-                k = (h.stay, h.name.lower())
-                if k not in found or h.total_usd < found[k].total_usd:
-                    found[k] = h
+                stay_hotels.append(h)
+                if q.startswith("hotels in "):
+                    general.add(id(h))
+        # A chain search ("Hyatt hotels in Cusco") returns that chain's nearest hotel
+        # even if it's in another city, so drop anything far from the stay's centre
+        # (the median position of the general search's results).
+        pts = [(h.lat, h.lon) for h in stay_hotels if h.lat is not None and id(h) in general] \
+            or [(h.lat, h.lon) for h in stay_hotels if h.lat is not None]
+        max_km = stay.get("max_km", hc.get("max_km", 15))
+        if pts:
+            clat = sorted(p[0] for p in pts)[len(pts) // 2]
+            clon = sorted(p[1] for p in pts)[len(pts) // 2]
+        for h in stay_hotels:
+            if pts and h.lat is not None and _km(h.lat, h.lon, clat, clon) > max_km:
+                continue
+            k = (h.stay, h.name.lower())
+            if k not in found or h.total_usd < found[k].total_usd:
+                found[k] = h
     return list(found.values()), skipped
+
+
+def _km(lat1, lon1, lat2, lon2):
+    import math
+    dlat, dlon = math.radians(lat2 - lat1), math.radians(lon2 - lon1)
+    a = math.sin(dlat / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2) ** 2
+    return 6371 * 2 * math.asin(math.sqrt(a))

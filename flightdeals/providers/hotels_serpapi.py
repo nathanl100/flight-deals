@@ -40,5 +40,7 @@ class SerpApiHotels:
                 stars=p.get("extracted_hotel_class"), kind=p.get("type", "hotel"),
                 link=p.get("link") or p.get("serpapi_property_details_link", ""),
                 thumbnail=imgs[0].get("thumbnail", ""), source=self.name,
+                lat=(p.get("gps_coordinates") or {}).get("latitude"),
+                lon=(p.get("gps_coordinates") or {}).get("longitude"),
             ))
         return out

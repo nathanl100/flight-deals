@@ -141,6 +141,9 @@ class Runner:
                     else:
                         fares += self._cash(lid, origins, dests, d, cabin)
 
+        if "award" in kinds and "pairs" in leg:
+            for origins, dests in routes:
+                fares += self._award(lid, origins, dests, start, end, [cabin])
         if "award" in kinds and "pairs" not in leg:
             origins, dests = leg["origins"], data.expand(leg["destinations"])
             outs = self._award(lid, origins, dests, start, end, [cabin])

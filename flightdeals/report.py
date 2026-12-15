@@ -93,6 +93,7 @@ def write(fares, cfg, path, meta, hotels=()):
     payload = {
         "generated": dt.datetime.now().strftime("%b %d, %Y %H:%M"),
         "meta": meta,
+        "decent_cpp": cfg.get("points", {}).get("decent_cpp", 1.0),
         "legs": [{"id": l["id"], "name": l["name"],
                   "dates": l.get("dates") or [l["pattern"][0][2], l["pattern"][-1][2]] if "pattern" in l else l["dates"],
                   "cabin": l.get("cabin"), "trip": l.get("trip", "oneway"), "in_plan": l.get("in_plan", True),

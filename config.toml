@@ -14,6 +14,9 @@ positioning = { PDX = 0, SEA = 90, SFO = 80, LAX = 105, YVR = 150 }
 amex = 120000
 chase = 60000
 alaska = 50000
+# Points options worth at least this many cents each are listed as "decent"
+# alternatives, even when the plan pays cash.
+decent_cpp = 1.0
 
 [scoring]
 # How much you like each region (1.0 = love it, lower = only if it's a deal).
@@ -79,19 +82,19 @@ search = ["cash", "award"]
 id = "south_hops"
 name = "Getting around Colombia, Ecuador and Peru (cash)"
 pairs = ["MDE-UIO", "BOG-UIO", "UIO-LIM", "UIO-CUZ"]
-dates = ["2027-04-16", "2027-04-26"]
+dates = ["2027-04-16", "2027-04-21"]
 date_step = 5
 cabin = "economy"
 trip = "oneway"
-search = ["cash"]
+search = ["cash", "award"]
 
 [[legs]]
 id = "cusco"
 name = "Lima <-> Cusco on LATAM"
 # LATAM costs about the same as JetSMART here and includes more, so only LATAM is kept.
 pairs = ["LIM-CUZ", "CUZ-LIM"]
-dates = ["2027-04-20", "2027-04-25"]
-date_step = 5
+dates = ["2027-04-20", "2027-04-27"]
+date_step = 7
 cabin = "economy"
 trip = "oneway"
 search = ["cash"]
@@ -103,14 +106,32 @@ name = "Flying home from Peru"
 origins = ["LIM", "CUZ"]
 destinations = ["SFO", "LAX", "PDX", "SEA"]
 # Departure dates from Lima. AM19 leaves 11pm and lands at LAX 10:10am the next
-# day, so leaving Apr 28 means home Apr 29.
-dates = ["2027-04-25", "2027-04-29"]
+# day, so leaving Apr 30 means home May 1.
+dates = ["2027-04-26", "2027-04-30"]
 cabin = "business"
 trip = "oneway"
 search = ["cash", "award"]
 # Aeromexico: recliner to Mexico City, then the lie-flat 787 (AM646) to LAX.
 plan_program = "aeromexico"
 plan_latest = true   # use the last date with points seats (most days in Peru)
+
+[[legs]]
+id = "to_lax"
+name = "Portland -> LA (to catch the Guatemala flight)"
+pairs = ["PDX-LAX"]
+dates = ["2027-04-05", "2027-04-05"]
+cabin = "economy"
+trip = "oneway"
+search = ["cash", "award"]
+
+[[legs]]
+id = "from_lax"
+name = "LA -> Portland (after landing from Lima)"
+pairs = ["LAX-PDX"]
+dates = ["2027-05-01", "2027-05-01"]
+cabin = "economy"
+trip = "oneway"
+search = ["cash", "award"]
 
 # ---------------------------------------------------------------------------
 # Flexible-date explorer: "when is the best time to go anywhere I like?"
@@ -191,12 +212,12 @@ id = "cusco"
 city = "Cusco"
 region = "south_america"
 check_in = "2027-04-20"
-nights = 5
+nights = 7   # includes Sacred Valley / Machu Picchu time
 
 [[hotels.stays]]
 id = "lima"
 city = "Lima"
 query = "Miraflores, Lima"
 region = "south_america"
-check_in = "2027-04-25"
-nights = 3   # overnight flight home leaves 11pm Apr 28
+check_in = "2027-04-27"
+nights = 3   # overnight flight home leaves 11pm Apr 30
