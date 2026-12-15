@@ -149,6 +149,11 @@ class Runner:
                 fares += pair_roundtrips(outs, rets, stays[0], stays[-1], lid)
             else:
                 fares += outs
+        # Optional airline preference, e.g. airlines = ["LATAM"]: keep only cash
+        # fares flown by one of them (points options are left alone).
+        want = [a.lower() for a in leg.get("airlines", [])]
+        if want:
+            fares = [f for f in fares if f.kind != "cash" or any(a in (f.airlines or "").lower() for a in want)]
         return fares
 
     # -- flexible-date explorer ---------------------------------------------------

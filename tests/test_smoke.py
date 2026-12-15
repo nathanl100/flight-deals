@@ -19,6 +19,8 @@ class Smoke(unittest.TestCase):
         multi = [f for f in payload["fares"] if f["leg"] == "whole_trip"]
         self.assertEqual(len(multi), 2)                      # 1 stopover x 2 entry cities
         self.assertTrue(all("route" in f and f["trip"] == "multicity" for f in multi))
+        # The Cusco leg keeps LATAM only (sample airlines are random, so it may be empty).
+        self.assertTrue(all("LATAM" in f["airlines"] for f in payload["fares"] if f["leg"] == "cusco"))
 
     def test_points_pooling(self):
         bal = {"amex": 120000, "chase": 60000, "alaska": 40000}

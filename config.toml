@@ -75,12 +75,24 @@ search = ["cash", "award"]
 [[legs]]
 id = "south_hops"
 name = "Getting around Colombia, Ecuador and Peru (cash)"
-pairs = ["MDE-UIO", "BOG-UIO", "UIO-LIM", "UIO-CUZ", "LIM-CUZ", "CUZ-LIM"]
+pairs = ["MDE-UIO", "BOG-UIO", "UIO-LIM", "UIO-CUZ"]
 dates = ["2027-04-16", "2027-04-26"]
 date_step = 5
 cabin = "economy"
 trip = "oneway"
 search = ["cash"]
+
+[[legs]]
+id = "cusco"
+name = "Lima <-> Cusco on LATAM"
+# LATAM costs about the same as JetSMART here and includes more, so only LATAM is kept.
+pairs = ["LIM-CUZ", "CUZ-LIM"]
+dates = ["2027-04-20", "2027-04-25"]
+date_step = 5
+cabin = "economy"
+trip = "oneway"
+search = ["cash"]
+airlines = ["LATAM"]
 
 [[legs]]
 id = "home"
