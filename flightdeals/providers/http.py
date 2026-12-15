@@ -1,5 +1,6 @@
 """Tiny HTTP + disk-cache helpers (stdlib only)."""
 import hashlib
+import http.client
 import json
 import os
 import ssl
@@ -114,6 +115,12 @@ def get_json(url, params, headers=None, cache_hours=0, secret_params=("api_key",
                 time.sleep(2)
                 continue
             raise ApiError(f"{url} -> {e.reason}") from None
+        except (OSError, http.client.HTTPException) as e:
+            # Connection reset / dropped mid-response (common through proxies): retry.
+            if attempt < 2:
+                time.sleep(2 ** attempt * 2)
+                continue
+            raise ApiError(f"{url} -> {type(e).__name__}: {e}") from None
 
     CACHE_DIR.mkdir(exist_ok=True)
     path.write_text(json.dumps(data))
