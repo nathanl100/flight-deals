@@ -10,8 +10,9 @@ def _cost(f):
     return f.points if f.kind == "award" else f.price_usd
 
 
-def find_new_deals(fares, threshold, live_only=False):
-    prev = json.loads(STATE.read_text()) if STATE.exists() else {}
+def find_new_deals(fares, threshold, live_only=False, state=None):
+    state = state or STATE
+    prev = json.loads(state.read_text()) if state.exists() else {}
     alerts, seen = [], set()
     for f in fares:
         if f.score < threshold or (f.kind == "award" and not f.affordable):
@@ -28,8 +29,8 @@ def find_new_deals(fares, threshold, live_only=False):
         elif _cost(f) <= old * 0.9:
             alerts.append((f, f"dropped from {old:,.0f}"))
             seen.add(group)
-    STATE.parent.mkdir(exist_ok=True)
-    STATE.write_text(json.dumps({f.key(): _cost(f) for f in fares}))
+    state.parent.mkdir(exist_ok=True)
+    state.write_text(json.dumps({f.key(): _cost(f) for f in fares}))
     return alerts
 
 

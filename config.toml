@@ -1,6 +1,10 @@
 # Flight deal finder: your settings.
 # Dates use YYYY-MM-DD. Edit freely; the tool re-reads this file every run.
 
+[report]
+title = "Flight deals"
+plan_title = "April trip plan"
+
 [traveler]
 home = "PDX"
 timezone = "America/Los_Angeles"   # for times shown in messages

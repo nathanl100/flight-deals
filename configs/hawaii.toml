@@ -1,0 +1,127 @@
+# Hawaii over New Year's: a separate search with its own dashboard (output/hawaii.html).
+# Run:  python3 -m flightdeals --config configs/hawaii.toml --no-explore
+
+[report]
+title = "Hawaii: New Year's"
+plan_title = "Best option per island"
+plan = "alternatives"      # islands are alternatives, so the plan compares instead of adding up
+
+[traveler]
+home = "PDX"
+timezone = "America/Los_Angeles"
+positioning = { PDX = 0 }
+
+[points]
+amex = 120000
+chase = 60000
+alaska = 50000
+decent_cpp = 1.0
+
+[scoring]
+region_weights = { hawaii = 1.0 }
+alert_score = 80
+
+[budget]
+max_cash_searches = 40      # 4 islands x 3 departure days x 2 return days = 24, + 6 for first class
+max_award_calls = 20
+max_trip_lookups = 20
+max_hotel_searches = 20     # 4 stays x 5
+serpapi_per_hour = 200
+cache_hours = 20
+
+# Leave Dec 27-29, come back Jan 2-3. Every departure x return pair is priced.
+[[legs]]
+id = "oahu"
+name = "Oahu (Honolulu)"
+origins = ["PDX"]
+destinations = ["HNL"]
+dates = ["2026-12-27", "2026-12-29"]
+return_dates = ["2027-01-02", "2027-01-03"]
+cabin = "economy"
+trip = "roundtrip"
+search = ["cash", "award"]
+
+[[legs]]
+id = "maui"
+name = "Maui (Kahului)"
+origins = ["PDX"]
+destinations = ["OGG"]
+dates = ["2026-12-27", "2026-12-29"]
+return_dates = ["2027-01-02", "2027-01-03"]
+cabin = "economy"
+trip = "roundtrip"
+search = ["cash", "award"]
+
+[[legs]]
+id = "big_island"
+name = "Big Island (Kona)"
+origins = ["PDX"]
+destinations = ["KOA"]
+dates = ["2026-12-27", "2026-12-29"]
+return_dates = ["2027-01-02", "2027-01-03"]
+cabin = "economy"
+trip = "roundtrip"
+search = ["cash", "award"]
+
+[[legs]]
+id = "kauai"
+name = "Kauai (Lihue)"
+origins = ["PDX"]
+destinations = ["LIH"]
+dates = ["2026-12-27", "2026-12-29"]
+return_dates = ["2027-01-02", "2027-01-03"]
+cabin = "economy"
+trip = "roundtrip"
+search = ["cash", "award"]
+
+[[legs]]
+id = "first"
+name = "First class, any island"
+origins = ["PDX"]
+destinations = ["HNL", "OGG", "KOA", "LIH"]
+dates = ["2026-12-27", "2026-12-29"]
+return_dates = ["2027-01-02", "2027-01-02"]
+cabin = "business"
+trip = "roundtrip"
+search = ["cash", "award"]
+
+[hotels]
+adults = 2
+hotel_class = "3,4,5"
+min_rating = 4.0
+chain_queries = ["Hyatt", "Marriott", "Hilton", "IHG"]
+chase_portal_cpp = 1.0
+amex_portal_cpp = 0.7
+points_worth_it_cpp = 1.3
+
+[[hotels.stays]]
+id = "waikiki"
+city = "Waikiki"
+query = "Waikiki, Honolulu"
+region = "hawaii"
+check_in = "2026-12-28"
+nights = 5
+
+[[hotels.stays]]
+id = "maui"
+city = "Maui"
+query = "Kaanapali and Wailea, Maui"
+region = "hawaii"
+check_in = "2026-12-28"
+nights = 5
+
+[[hotels.stays]]
+id = "kona"
+city = "Kona"
+query = "Kailua-Kona, Hawaii"
+region = "hawaii"
+check_in = "2026-12-28"
+nights = 5
+
+[[hotels.stays]]
+id = "kauai"
+city = "Kauai"
+query = "Poipu and Lihue, Kauai"
+region = "hawaii"
+check_in = "2026-12-28"
+nights = 5

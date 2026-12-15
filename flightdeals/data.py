@@ -29,6 +29,11 @@ AIRPORTS = {
     "KUL": ("Kuala Lumpur", "malaysia", "seasia"),
     # Nicaragua / Central America / Mexico
     "MGA": ("Managua", "nicaragua", "nicaragua"),
+    "HNL": ("Honolulu (Oahu)", "hawaii", "hawaii"),
+    "OGG": ("Kahului (Maui)", "hawaii", "hawaii"),
+    "KOA": ("Kona (Big Island)", "hawaii", "hawaii"),
+    "ITO": ("Hilo (Big Island)", "hawaii", "hawaii"),
+    "LIH": ("Lihue (Kauai)", "hawaii", "hawaii"),
     "SJO": ("San José", "costa_rica", "central_america"), "LIR": ("Liberia", "costa_rica", "central_america"),
     "GUA": ("Guatemala City", "guatemala", "central_america"), "PTY": ("Panama City", "panama", "central_america"),
     "SAL": ("San Salvador", "el_salvador", "central_america"),
@@ -82,6 +87,7 @@ REGION_NAMES = {
     "taiwan": "Taiwan", "japan": "Japan", "seasia": "Southeast Asia",
     "nicaragua": "Nicaragua", "central_america": "Central America",
     "mexico": "Mexico", "south_america": "South America", "europe": "Europe",
+    "hawaii": "Hawaii",
     "home": "US / Canada",
 }
 
@@ -92,6 +98,7 @@ REGION_NAMES = {
 # ---------------------------------------------------------------------------
 SEASONS = {
     #                    JFMAMJJASOND
+    "hawaii":          ("GGGGGGGGGGGG", "Good all year. Dec-Apr: whale season, big North Shore surf, more rain on windward sides; holidays are the priciest weeks."),
     "taiwan":          ("OOGGOPPPPGGG", "Best Oct-Apr. Summer is hot with typhoons (Jul-Sep)."),
     "japan":           ("OOGGGPPPOGGO", "Spring (cherry blossoms late Mar-early Apr, pricey) and fall foliage (Oct-Nov). Rainy June, hot humid summer."),
     "hongkong":        ("GGGOOPPPPGGG", "Oct-Mar is dry and mild; summer typhoons."),
@@ -156,6 +163,7 @@ SEASON_LABEL = {"G": "Good season", "O": "Shoulder season", "P": "Off season"}
 # ---------------------------------------------------------------------------
 TYPICAL_ONEWAY = {
     #                  economy, premium, business
+    "hawaii":          (260, 450, 750),
     "japan":           (620, 1300, 3600),
     "taiwan":          (680, 1400, 3900),
     "seasia":          (780, 1600, 4300),

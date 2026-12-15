@@ -64,6 +64,17 @@ The April trip: a week in Central America or Mexico, then Colombia â†’ Ecuador â
 `trip = "multicity"` legs take a `pattern` of flights with `{stop}` / `{entry}` placeholders and
 price every combination as a single Google Flights ticket.
 
+## Separate searches (e.g. Hawaii)
+
+Put another config in `configs/` and run it with `--config`. It gets its own dashboard
+(`output/<name>.html`), alerts and history, so it never mixes with the main trip:
+
+    SEATS_AERO_API_KEY=... python3 -m flightdeals --config configs/hawaii.toml --no-explore
+
+`configs/hawaii.toml` compares the islands for New Year's (leave Dec 27-29, back Jan 2-3).
+Round-trip legs can set `return_dates = [first, last]` to price every departure x return pair,
+and `[report] plan = "alternatives"` makes the plan compare legs instead of adding them up.
+
 ## Seat types (business/first)
 
 "Business" can mean very different seats on these routes, so every business or first

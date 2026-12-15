@@ -117,7 +117,7 @@ footer { color: var(--text-secondary); font-size: 12px; margin-top: 40px; }
 </head>
 <body>
 <div class="viz-root"><div class="wrap">
-  <h1>Flight deals</h1>
+  <h1 id="title">Flight deals</h1>
   <p class="sub" id="subtitle"></p>
   <div id="banner"></div>
 
@@ -130,7 +130,7 @@ footer { color: var(--text-secondary); font-size: 12px; margin-top: 40px; }
 
   <div id="tab-flights">
 
-  <h2>April trip plan</h2>
+  <h2 id="plantitle">Trip plan</h2>
   <p class="sub">Best option for each leg, ranked by deal score (price vs. typical, your region preference, and season).</p>
   <div class="card" id="plan" style="margin-bottom:14px"></div>
   <div class="card" id="decent" style="margin-bottom:14px"></div>
@@ -228,7 +228,10 @@ function pickHTML(f) {
 }
 
 // ---- header ---------------------------------------------------------------
-$("subtitle").textContent = `From Portland (PDX) · updated ${D.generated} · ${D.total_fares.toLocaleString()} fares checked`;
+document.title = D.title || "Flight deals";
+$("title").textContent = D.title || "Flight deals";
+$("plantitle").textContent = D.plan_title || "Trip plan";
+$("subtitle").textContent = `From ${D.home_name || "Portland"} · updated ${D.generated} · ${D.total_fares.toLocaleString()} fares checked`;
 if (D.meta.sample) {
   $("banner").innerHTML = `<div class="banner"><b>Sample data.</b> These prices are made up so you can see how the tool works.
     Real prices appear once the SerpApi and/or seats.aero keys are added.</div>`;
@@ -311,7 +314,12 @@ $("legs").innerHTML = D.legs.map(l => {
   // points when they're worth at least MIN_CPP (leaning towards points when close).
   const MIN_CPP = 1.3;
   let cash = 0; const lines = []; const chosen = new Set();
+  const ALT = D.plan_mode === "alternatives";
+  const start = {...left};
+  const alts = [];
   for (const {l, fs} of planPicks) {
+    if (ALT) Object.assign(left, start);   // each option on its own, with all your points
+    const before = cash;
     const cashPick = fs.find(f => f.kind === "cash");
     let awards = fs.filter(f => f.kind === "award").map(f => ({f,
       val: cashPick ? (cashPick.price_usd - (f.price_usd || 0)) / cardPts(f) * 100 : (f.cpp || 0)}));
@@ -336,9 +344,11 @@ $("legs").innerHTML = D.legs.map(l => {
     }
     if (!done && cashPick) {
       cash += cashPick.price_usd;
-      lines.push(`${esc(legName(cashPick.leg))}: ${fmt$(cashPick.price_usd)} cash (${cashPick.origin}→${cashPick.destination}, ${fdate(cashPick.depart)}, ${esc(cashPick.airlines)}${cashPick.seat ? ", " + seatText(cashPick) : ""})`);
+      lines.push(`${esc(legName(cashPick.leg))}: ${fmt$(cashPick.price_usd)} cash (${cashPick.origin}→${cashPick.destination}, ${fdate(cashPick.depart)}${cashPick.return_date ? "–" + fdate(cashPick.return_date) : ""}, ${esc(cashPick.airlines)}${cashPick.seat ? ", " + seatText(cashPick) : ""})`);
     }
+    if (ALT && lines.length) alts.push({name: legName(l.id), cash: cash - before});
   }
+  if (ALT) Object.assign(left, start);
   window.planLeft = left;
 
   // Other decent uses of the points left after the plan (worth DECENT+ cents each).
@@ -375,8 +385,9 @@ $("legs").innerHTML = D.legs.map(l => {
     <div class="hint">Anything else can be paid with points through Chase Travel (1¢ each, more with Points Boost) or Amex Travel (1¢ for flights).</div>`;
   const multi = D.legs.filter(l => l.trip === "multicity").map(l => (byLeg[l.id] || []).filter(f => f.kind === "cash").sort((a, z) => a.price_usd - z.price_usd)[0]).filter(Boolean);
   const multiLine = multi.map(f => `<div class="hint" style="margin-top:6px"><b>Or pay cash for one economy ticket:</b> ${fmt$(f.price_usd)} for ${esc(f.route)} (${esc(f.airlines)}).</div>`).join("");
-  $("plan").innerHTML = `<div class="stat"><div class="label">Each leg: points when they're worth 1.3¢+ each against the cash fare, otherwise cash</div>
-    <div class="num">${fmt$(cash)} cash + points</div>
+  const cheapest = alts.slice().sort((a, z) => a.cash - z.cash)[0];
+  $("plan").innerHTML = `<div class="stat"><div class="label">${ALT ? "Best option for each choice (compare, don't add up): points when worth 1.3¢+ each, otherwise cash" : "Each leg: points when they're worth 1.3¢+ each against the cash fare, otherwise cash"}</div>
+    <div class="num">${ALT ? (cheapest ? `From ${fmt$(cheapest.cash)} cash · ${esc(cheapest.name)}` : "No options yet") : fmt$(cash) + " cash + points"}</div>
     <div class="hint">${lines.join("<br>") || "No options found yet."}</div>
     <div class="hint" style="margin-top:6px">Left over: ${fmtK(left.amex)} Amex · ${fmtK(left.chase)} Chase · ${fmtK(left.alaska)} Alaska</div>
     ${multiLine}</div>`;

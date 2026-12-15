@@ -12,6 +12,8 @@ def load(path=None):
     cfg.setdefault("legs", [])
     cfg.setdefault("budget", {})
     cfg.setdefault("scoring", {})
+    # Separate searches (e.g. configs/hawaii.toml) get their own dashboard and state files.
+    cfg["_name"] = "" if path.resolve() == (ROOT / "config.toml").resolve() else path.stem
     return cfg
 
 

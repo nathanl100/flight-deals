@@ -135,7 +135,10 @@ class Runner:
         if "cash" in kinds:
             for origins, dests in routes:
                 for d in days(start, end, step):
-                    if trip == "roundtrip":
+                    if trip == "roundtrip" and "return_dates" in leg:   # fixed return window
+                        for r in days(*leg["return_dates"]):
+                            fares += self._cash(lid, origins, dests, d, cabin, "roundtrip", r)
+                    elif trip == "roundtrip":
                         for stay in sorted(set([stays[0], stays[-1]])):
                             fares += self._cash(lid, origins, dests, d, cabin, "roundtrip", shift(d, stay))
                     else:
@@ -147,7 +150,12 @@ class Runner:
         if "award" in kinds and "pairs" not in leg:
             origins, dests = leg["origins"], data.expand(leg["destinations"])
             outs = self._award(lid, origins, dests, start, end, [cabin])
-            if trip == "roundtrip":
+            if trip == "roundtrip" and "return_dates" in leg:
+                rs, re_ = leg["return_dates"]
+                gap = lambda a, b: (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days
+                rets = self._award(lid, dests, origins, rs, re_, [cabin])
+                fares += pair_roundtrips(outs, rets, gap(end, rs), gap(start, re_), lid)
+            elif trip == "roundtrip":
                 rets = self._award(lid, dests, origins, shift(start, stays[0]), shift(end, stays[-1]), [cabin])
                 fares += pair_roundtrips(outs, rets, stays[0], stays[-1], lid)
             else:

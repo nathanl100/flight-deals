@@ -22,12 +22,16 @@ def main(argv=None):
     p.add_argument("--wait", action="store_true",
                    help="if SerpApi's hourly limit is hit, wait and keep going instead of stopping")
     p.add_argument("--max-cash", type=int, help="override the cash-search budget for this run")
-    p.add_argument("--out", default=str(config.ROOT / "output" / "dashboard.html"))
+    p.add_argument("--out", help="dashboard path (default output/dashboard.html, or output/<config name>.html)")
     p.add_argument("--top", type=int, default=5, help="picks to print per leg")
     args = p.parse_args(argv)
 
     config.load_env()
     cfg = config.load(args.config)
+    name = cfg["_name"]
+    outdir = config.ROOT / "output"
+    if not args.out:
+        args.out = str(outdir / (f"{name}.html" if name else "dashboard.html"))
     if args.max_cash is not None:
         cfg["budget"]["max_cash_searches"] = args.max_cash
     src = get_all(cfg, args.sample, args.wait)
@@ -87,13 +91,14 @@ def main(argv=None):
             print(f"  [{h.score:.0f}] {h.city}: {h.name} ${h.nightly_usd:,.0f}/night "
                   f"(${h.total_usd:,.0f} total). {h.recommend}")
 
-    new = alerts.find_new_deals(fares, cfg["scoring"].get("alert_score", 80))
+    new = alerts.find_new_deals(fares, cfg["scoring"].get("alert_score", 80),
+                                state=outdir / (f"{name}_last_run.json" if name else "last_run.json"))
     if new:
         print(f"\n** {len(new)} new deal(s) since last run **")
         for f, why in new[:15]:
             print(f"  ({why}) " + alerts.describe(f))
     (config.ROOT / "output").mkdir(exist_ok=True)
-    with open(config.ROOT / "output" / "alerts.json", "w") as fh:
+    with open(outdir / (f"{name}_alerts.json" if name else "alerts.json"), "w") as fh:
         json.dump([{"why": why, **f.to_dict()} for f, why in new], fh, indent=1)
 
     paused = runner.paused + len(hotel_paused)
