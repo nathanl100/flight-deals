@@ -64,6 +64,24 @@ The April trip: a week in Central America or Mexico, then Colombia → Ecuador �
 `trip = "multicity"` legs take a `pattern` of flights with `{stop}` / `{entry}` placeholders and
 price every combination as a single Google Flights ticket.
 
+## Seat types (business/first)
+
+"Business" can mean very different seats on these routes, so every business or first
+fare gets a seat type, shown as a tag on the dashboard and used in the score and plan:
+
+| Seat | Meaning | Score factor |
+|---|---|---|
+| Lie-flat | a bed | x1.15 |
+| Extra-recline seat | wide recliner with deep recline / leg rest (e.g. Aeromexico 737) | x1.0 |
+| Recliner | domestic-first-style recliner (e.g. Alaska, United 737) | x0.95 |
+| Economy-style seat | sold as business but only ~33" legroom (Avianca A320s) | x0.6, never chosen by the plan |
+
+Where it comes from: Google Flights' label for each flight (cash searches); points
+itineraries on the same flight numbers reuse that label, otherwise seats.aero's aircraft
+type gives a guess (marked "guess"). Multi-flight trips are weighted by time on each
+flight, so a recliner to Mexico City plus a lie-flat 787 to LA shows "part lie-flat".
+`max_trip_lookups` in `[budget]` caps the seats.aero itinerary lookups this needs.
+
 ## Hotels tab
 
 For each stay in `[hotels]` in `config.toml` (Granada, San Juan del Sur, Panama City, Medellín,

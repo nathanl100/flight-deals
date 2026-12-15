@@ -6,6 +6,8 @@
     x season   good 1.0, shoulder 0.82, off-season 0.55
     x stops    -6% per stop (cash), small bonus for nonstop awards
     x points   awards you can't afford with your balances are heavily discounted
+    x seat     business/first: lie-flat 1.15, extra recline 1.0, recliner 0.95,
+               economy-style "business" 0.6 (see seats.py)
 
 The product is squashed onto 0-100 so 50 ~ "typical price, good season,
 favourite region" and 80+ ~ "about twice the usual value".
@@ -15,7 +17,7 @@ import math
 from collections import defaultdict
 from statistics import median
 
-from . import data
+from . import data, seats as seatinfo
 
 
 def _far(f):
@@ -24,6 +26,9 @@ def _far(f):
 
 def _positioning(f, cfg):
     pos = cfg.get("traveler", {}).get("positioning", {})
+    home = cfg.get("traveler", {}).get("home", "PDX")
+    if home in (f.origin, f.destination):   # a flight to/from home is itself the positioning
+        return 0.0
     cost = 0.0
     if f.origin in pos:
         cost += pos[f.origin] * (2 if f.trip == "roundtrip" else 1)
@@ -76,7 +81,10 @@ def score_all(fares, cfg):
             cash_equiv = median(ref) if ref else typical
             taxes = f.price_usd or 0
             f.effective_usd = taxes + pos
-            f.cpp = max(0.0, (cash_equiv - taxes - pos) / f.points * 100)
+            # value per card point (Amex -> Aeromexico is 1:1.6, so 94k AM = 58.75k Amex)
+            ratios = list((data.PROGRAMS.get(f.program, ("", {}))[1] or {}).values()) or [1]
+            card_pts = f.points / max(1, max(ratios))
+            f.cpp = max(0.0, (cash_equiv - taxes - pos) / card_pts * 100)
             f.value_index = f.cpp / data.BENCHMARK_CPP
             stopf = 1.05 if f.stops == 0 else 1.0
             avail = data.points_available(f.program, balances)
@@ -99,7 +107,14 @@ def score_all(fares, cfg):
         if f.season == "P":
             reasons.append("Off season: " + f.season_note)
 
-        x = f.value_index * pref * sf * stopf * mult
+        seatf = 1.0
+        if f.cabin in ("business", "first") and f.trip != "multicity":
+            seatf = f.seat_score or seatinfo.COMFORT.get(f.seat, 0.9)
+            if f.seat == "basic":
+                reasons.append("Economy-style seat sold as business (about 33\" legroom)")
+            elif f.seat:
+                reasons.append(seatinfo.LABEL[f.seat] + (" + lie-flat on part" if f.seat != "flat" and "lie-flat" in f.seat_detail else ""))
+        x = f.value_index * pref * sf * stopf * mult * seatf
         f.score = round(100 * (1 - math.exp(-0.8 * x)), 1)
         f.reasons = reasons
     fares.sort(key=lambda f: -f.score)

@@ -25,6 +25,9 @@ class Fare:
     link: str = ""
     group: str = ""                      # explore destination code (e.g. TYO); multi-city: entry city
     route: str = ""                      # multi-city: "PDX→MGA · MGA→BOG · LIM→PDX"
+    seat: str = ""                       # business/first: flat / recliner+ / recliner / basic (see seats.py)
+    seat_detail: str = ""                # per flight, e.g. "AM646 Boeing 787: lie-flat"
+    seat_score: Optional[float] = None   # comfort weighted by time on each flight
     # filled in by scoring
     score: float = 0.0
     value_index: float = 0.0

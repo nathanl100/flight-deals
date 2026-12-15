@@ -1,6 +1,7 @@
 """Cash fares from Google Flights via SerpApi (https://serpapi.com/google-flights-api)."""
 import json
 
+from .. import seats as seatinfo
 from ..models import Fare, google_flights_link, google_flights_multi_link
 from .http import get_json
 
@@ -53,6 +54,7 @@ class SerpApiCash:
             for s in segs:
                 if s.get("airline") and s["airline"] not in airlines:
                     airlines.append(s["airline"])
+            seat, detail, comfort = _seats(segs, cabin)
             fares.append(Fare(
                 leg=leg, kind="cash", origin=o, destination=d, depart=depart,
                 cabin=cabin, trip=trip, return_date=return_date,
@@ -60,6 +62,7 @@ class SerpApiCash:
                 stops=len(item.get("layovers") or []), duration_min=item.get("total_duration"),
                 typical_low=low, typical_high=high, source=self.name,
                 link=google_flights_link(o, d, depart, cabin, return_date),
+                seat=seat, seat_detail=detail, seat_score=comfort,
             ))
         return fares
 
@@ -92,3 +95,18 @@ class SerpApiCash:
                      duration_min=best.get("total_duration"), typical_low=low, typical_high=high,
                      source=self.name, group=group, route=" · ".join(f"{o}→{d}" for o, d, _ in legs),
                      link=google_flights_multi_link(legs, cabin))]
+
+
+def _seats(segs, cabin):
+    """Seat type for a business/first itinerary from Google's per-flight labels,
+    and remember each flight's label for matching points itineraries."""
+    if cabin not in ("business", "first"):
+        return "", "", None
+    out = []
+    for s in segs:
+        fn = seatinfo.norm_flight(s.get("flight_number"))
+        st = seatinfo.from_google(s.get("extensions"))
+        if fn and st:
+            seatinfo.KNOWN[fn] = st
+        out.append((fn, s.get("airplane", ""), s.get("duration") or 0))
+    return seatinfo.summarize(out)

@@ -29,6 +29,7 @@ alert_score = 80
 # Results are cached on disk for `cache_hours`, so re-running is free.
 max_cash_searches = 150     # SerpApi (1 credit each). The trip legs use ~55; the explorer ~100.
 max_award_calls = 80        # seats.aero (Pro: 1,000/day). A full run uses ~45.
+max_trip_lookups = 60       # seats.aero itinerary lookups for aircraft / seat type (business legs)
 max_hotel_searches = 35     # SerpApi hotel searches (7 stays x 5 = 35)
 # SerpApi's hourly limit is read from your account automatically; this is the
 # fallback if that check fails (Starter plan = 200/hour, Free = 50/hour).

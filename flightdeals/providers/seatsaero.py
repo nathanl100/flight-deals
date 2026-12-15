@@ -3,6 +3,7 @@
 Docs: https://developers.seats.aero  — the cached-search endpoint returns one row
 per route/date/program with availability and mileage cost for each cabin.
 """
+from .. import seats as seatinfo
 from ..models import Fare, seats_aero_link
 from .http import get_json
 
@@ -26,10 +27,12 @@ class SeatsAeroAward:
     name = "seats.aero"
     live = True
 
-    def __init__(self, key, cache_hours=20):
+    def __init__(self, key, cache_hours=20, max_trip_lookups=40):
         self.key = key
         self.cache_hours = cache_hours
         self.calls = 0
+        self.trip_calls = 0                  # itinerary lookups (for aircraft / seat type)
+        self.max_trip_lookups = max_trip_lookups
 
     def search(self, leg, origins, destinations, start, end, cabins, max_pages=5):
         rows, cursor, skip = [], None, 0
@@ -56,7 +59,7 @@ class SeatsAeroAward:
             cursor = data.get("cursor")
             skip += len(batch)
 
-        fares = []
+        fares, pairs = [], []
         for r in rows:
             route = r.get("Route") or {}
             o = route.get("OriginAirport") or r.get("OriginAirport")
@@ -82,4 +85,45 @@ class SeatsAeroAward:
                     seats=_int(r.get(f"{L}RemainingSeats")),
                     source=self.name, link=seats_aero_link(o, d, date),
                 ))
+                pairs.append((r, fares[-1]))
+        if leg != "explore":
+            self._add_seats(pairs)
         return fares
+
+    def _add_seats(self, pairs):
+        """Look up the itineraries behind business/first rows (cheapest first, within
+        the lookup budget) to get flights and aircraft, then pick the itinerary with
+        the best seat at that price."""
+        todo = sorted((p for p in pairs if p[1].cabin in ("business", "first")), key=lambda p: p[1].points)
+        cache = {}
+        for r, f in todo:
+            rid = r.get("ID")
+            if not rid:
+                continue
+            if rid not in cache:
+                if self.trip_calls >= self.max_trip_lookups:
+                    continue
+                try:
+                    data, cached = get_json(f"https://seats.aero/partnerapi/trips/{rid}", {},
+                                            headers={"Partner-Authorization": self.key},
+                                            cache_hours=self.cache_hours)
+                except Exception:
+                    continue
+                if not cached:
+                    self.trip_calls += 1
+                cache[rid] = data.get("data") or []
+            best = None
+            for t in cache[rid]:
+                if (t.get("Cabin") or "").lower() != f.cabin:
+                    continue
+                segs = sorted(t.get("AvailabilitySegments") or [], key=lambda x: x.get("Order", 0))
+                seat, detail, comfort = seatinfo.summarize(
+                    [(x.get("FlightNumber"), x.get("AircraftName"), x.get("Duration")) for x in segs])
+                k = (_int(t.get("MileageCost")) or 10**9) > f.points, -(comfort or 0), \
+                    _int(t.get("MileageCost")) or 0, t.get("TotalDuration") or 0
+                if best is None or k < best[0]:
+                    best = (k, seat, detail, segs, t, comfort)
+            if best:
+                _, f.seat, f.seat_detail, segs, t, f.seat_score = best
+                f.stops = max(0, len(segs) - 1)
+                f.duration_min = t.get("TotalDuration") or f.duration_min

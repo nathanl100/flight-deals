@@ -53,7 +53,7 @@ def get_all(cfg, force_sample=False, wait=False, log=print):
         out["off"].append("SerpApi")
     if seats_key:
         from .seatsaero import SeatsAeroAward
-        out["award"] = SeatsAeroAward(seats_key, hours)
+        out["award"] = SeatsAeroAward(seats_key, hours, cfg.get("budget", {}).get("max_trip_lookups", 40))
     else:
         out["off"].append("seats.aero")
     return out

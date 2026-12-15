@@ -55,6 +55,7 @@ h2 { font-size: 18px; margin: 36px 0 4px; }
 .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--border);
   color: var(--text-secondary); margin-left: 6px; vertical-align: 1px; font-weight: 500; }
 .tag.deal { border-color: var(--accent); color: var(--accent); }
+.tag.good { border-color: var(--good); color: var(--good-ink); }
 .tag.warn { border-color: var(--warning); color: var(--warn-ink); }
 .vs { margin-top: 10px; padding: 10px 12px; background: var(--surface-2); border-radius: 8px; font-size: 13px; }
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin: 8px 0 12px; }
@@ -190,10 +191,28 @@ function routeText(f) {
   if (f.route) return esc(f.route.replaceAll(" · ", "  ·  "));
   return `${esc(f.ocity)} (${f.origin}) → ${esc(f.city)} (${f.destination})`;
 }
+const SEAT = {flat: ["Lie-flat", "good"], "recliner+": ["Extra-recline seat", ""], recliner: ["Recliner", ""],
+              basic: ["Economy-style seat", "warn"]};
+const SEAT_RANK = {flat: 4, "recliner+": 3, recliner: 2, basic: 1};
+const COMFORT = {flat: 1.15, "recliner+": 1.0, recliner: 0.95, basic: 0.6};
+const comfort = f => (f.cabin === "business" || f.cabin === "first") && f.trip !== "multicity" ? (f.seat_score ?? COMFORT[f.seat] ?? 0.9) : 1;
+function seatInfo(f) {
+  if (!f.seat || !SEAT[f.seat]) return null;
+  let [t, cls] = SEAT[f.seat];
+  if (f.seat !== "flat" && /lie-flat/.test(f.seat_detail || "")) { t += " + part lie-flat"; cls = "good"; }
+  return [t, cls];
+}
+const seatText = f => seatInfo(f) ? seatInfo(f)[0].toLowerCase() : "";
+function seatTag(f) {
+  if (!seatInfo(f)) return "";
+  const [t, cls] = seatInfo(f);
+  return `<span class="tag ${cls}" title="${esc(f.seat_detail || "")}">${t}</span>`;
+}
 function pickHTML(f) {
   const tags = [];
   if (f.score >= D.alert_score) tags.push('<span class="tag deal">Deal</span>');
   if (f.kind === "award") tags.push(`<span class="tag">${esc(f.program_name)}</span>`);
+  if (seatTag(f)) tags.push(seatTag(f));
   if (f.kind === "award" && !f.affordable) tags.push('<span class="tag warn">Not enough points</span>');
   if (f.season === "P") tags.push('<span class="tag warn">Off season</span>');
   if (f.source === "sample") tags.push('<span class="tag">sample</span>');
@@ -204,6 +223,7 @@ function pickHTML(f) {
   return `<div class="pick"><div class="score" style="${scoreStyle(f.score)}" title="Deal score">${Math.round(f.score)}</div>
     <div><div class="main">${costText(f)} ${tags.join("")}</div>
     <div class="detail">${routeText(f)} · ${when} · ${f.cabin}${stops}${dur}${seats}${f.airlines ? " · " + esc(f.airlines) : ""}</div>
+    ${f.seat_detail ? `<div class="detail">${esc(f.seat_detail)}</div>` : ""}
     <div class="why">${esc((f.reasons || []).join(" · "))} · <a href="${esc(f.link)}" target="_blank" rel="noopener">${f.kind === "award" ? "Check award" : "View on Google Flights"} ↗</a></div></div></div>`;
 }
 
@@ -297,9 +317,12 @@ $("legs").innerHTML = D.legs.map(l => {
       val: cashPick ? (cashPick.price_usd - (f.price_usd || 0)) / cardPts(f) * 100 : (f.cpp || 0)}));
     if (l.plan_program) {   // chosen in config.toml (e.g. for the better seat): cheapest of that program
       awards = awards.filter(a => a.f.program === l.plan_program)
-        .sort((a, z) => a.f.points - z.f.points || (l.plan_latest ? -1 : 1) * a.f.depart.localeCompare(z.f.depart));
+        .sort((a, z) => Math.round((comfort(z.f) - comfort(a.f)) * 20) || a.f.points - z.f.points ||
+                        (l.plan_latest ? -1 : 1) * a.f.depart.localeCompare(z.f.depart));
     } else {
-      awards = awards.filter(a => a.val >= MIN_CPP).sort((a, z) => z.val - a.val);
+      // Skip economy-style "business" seats, then rank by value x seat comfort.
+      awards = awards.filter(a => a.val >= MIN_CPP && a.f.seat !== "basic")
+        .sort((a, z) => z.val * comfort(z.f) - a.val * comfort(a.f));
     }
     let done = false;
     for (const {f, val} of awards) {
@@ -308,12 +331,12 @@ $("legs").innerHTML = D.legs.map(l => {
       cash += f.price_usd || 0;
       const tax = f.price_usd == null ? "taxes" : fmt$(f.price_usd);
       const vsCash = cashPick ? `, ${val.toFixed(1)}¢/pt vs ${fmt$(cashPick.price_usd)} cash` : "";
-      lines.push(`${esc(legName(f.leg))}: ${fmtK(f.points)} ${esc(f.program_name)} (${used.join(" + ")}) + ${tax}, ${f.origin}→${f.destination} ${fdate(f.depart)}${f.return_date ? "–" + fdate(f.return_date) : ""}${vsCash}${l.plan_program ? " (chosen in config)" : ""}`);
+      lines.push(`${esc(legName(f.leg))}: ${fmtK(f.points)} ${esc(f.program_name)} (${used.join(" + ")}) + ${tax}, ${f.origin}→${f.destination} ${fdate(f.depart)}${f.return_date ? "–" + fdate(f.return_date) : ""}${vsCash}${f.seat ? " · " + seatText(f) : ""}${l.plan_program ? " (chosen in config)" : ""}`);
       chosen.add(f); done = true; break;
     }
     if (!done && cashPick) {
       cash += cashPick.price_usd;
-      lines.push(`${esc(legName(cashPick.leg))}: ${fmt$(cashPick.price_usd)} cash (${cashPick.origin}→${cashPick.destination}, ${fdate(cashPick.depart)}, ${esc(cashPick.airlines)})`);
+      lines.push(`${esc(legName(cashPick.leg))}: ${fmt$(cashPick.price_usd)} cash (${cashPick.origin}→${cashPick.destination}, ${fdate(cashPick.depart)}, ${esc(cashPick.airlines)}${cashPick.seat ? ", " + seatText(cashPick) : ""})`);
     }
   }
   window.planLeft = left;
@@ -326,7 +349,7 @@ $("legs").innerHTML = D.legs.map(l => {
     const cashPick = fs.find(f => f.kind === "cash");
     if (!cashPick) continue;
     for (const f of fs) {
-      if (f.kind !== "award" || chosen.has(f) || !canFund(f)) continue;
+      if (f.kind !== "award" || chosen.has(f) || !canFund(f) || f.seat === "basic") continue;
       const val = (cashPick.price_usd - (f.price_usd || 0)) / cardPts(f) * 100;
       if (val < DECENT) continue;
       const k = f.leg + f.origin + f.destination + f.program;
@@ -334,7 +357,7 @@ $("legs").innerHTML = D.legs.map(l => {
     }
   }
   const fl = Object.values(best).sort((a, z) => z.val - a.val).slice(0, 10).map(({f, val, cash}) =>
-    `<li>${esc(legName(f.leg))}: <b>${fmtK(f.points)} ${esc(f.program_name)}</b> + ${f.price_usd == null ? "taxes" : fmt$(f.price_usd)}, ${f.origin}→${f.destination} ${fdate(f.depart)} (${esc(f.airlines || "")}) · ${val.toFixed(1)}¢/pt vs ${fmt$(cash)} cash</li>`);
+    `<li>${esc(legName(f.leg))}: <b>${fmtK(f.points)} ${esc(f.program_name)}</b> + ${f.price_usd == null ? "taxes" : fmt$(f.price_usd)}, ${f.origin}→${f.destination} ${fdate(f.depart)} (${esc(f.airlines || "")}) · ${val.toFixed(1)}¢/pt vs ${fmt$(cash)} cash ${seatTag(f)}</li>`);
   const hb = {};
   for (const h of ((D.hotels || {}).items || [])) {
     for (const o of (h.options || [])) {
@@ -346,7 +369,7 @@ $("legs").innerHTML = D.legs.map(l => {
   }
   const hl = Object.values(hb).sort((a, z) => z.o.cpp - a.o.cpp).slice(0, 8).map(({h, o}) =>
     `<li>${esc(h.city)}: <b>${esc(h.name)}</b>, ${fmtK(o.card_points)} ${esc(o.card)} via ${esc(o.how)} for ${h.nights} night${h.nights > 1 ? "s" : ""} (${fmt$(h.total_usd)} cash) · ${o.cpp.toFixed(2)}¢/pt${o.estimate ? " (est.)" : ""}</li>`);
-  $("decent").innerHTML = `<div class="label">Other decent ways to use your points (${DECENT}¢+ each, from what's left after the plan)</div>
+  $("decent").innerHTML = `<div class="label">Other decent ways to use your points (${DECENT}¢+ each, from what's left after the plan; economy-style "business" seats left out)</div>
     ${fl.length ? `<div class="hint" style="margin-top:6px"><b>Flights</b></div><ul class="hint">${fl.join("")}</ul>` : ""}
     ${hl.length ? `<div class="hint"><b>Hotels</b></div><ul class="hint">${hl.join("")}</ul>` : ""}
     <div class="hint">Anything else can be paid with points through Chase Travel (1¢ each, more with Points Boost) or Amex Travel (1¢ for flights).</div>`;
@@ -458,6 +481,7 @@ const COLS = [
   ["destination", "Route", f => f.route ? esc(f.route) : `${f.origin} → <b>${f.destination}</b> <span class="muted">${esc(f.city)}</span>`],
   ["depart", "Dates", f => fdate(f.depart) + (f.return_date ? " – " + fdate(f.return_date) : "")],
   ["cabin", "Cabin", f => f.cabin],
+  ["seat", "Seat", f => seatTag(f)],
   ["cost", "Cost", f => costText(f), true],
   ["cpp", "¢/pt", f => f.cpp != null ? f.cpp.toFixed(1) : "", true],
   ["program_name", "Program / airline", f => esc(f.kind === "award" ? f.program_name : f.airlines)],
