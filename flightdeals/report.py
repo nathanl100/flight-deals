@@ -96,7 +96,7 @@ def write(fares, cfg, path, meta, hotels=()):
         "legs": [{"id": l["id"], "name": l["name"],
                   "dates": l.get("dates") or [l["pattern"][0][2], l["pattern"][-1][2]] if "pattern" in l else l["dates"],
                   "cabin": l.get("cabin"), "trip": l.get("trip", "oneway"), "in_plan": l.get("in_plan", True),
-                  "plan_program": l.get("plan_program")}
+                  "plan_program": l.get("plan_program"), "plan_latest": l.get("plan_latest", False)}
                  for l in cfg["legs"]],
         "balances": balances, "pools": pools,
         "alert_score": cfg.get("scoring", {}).get("alert_score", 80),

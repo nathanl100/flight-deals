@@ -295,7 +295,8 @@ $("legs").innerHTML = D.legs.map(l => {
     let awards = fs.filter(f => f.kind === "award").map(f => ({f,
       val: cashPick ? (cashPick.price_usd - (f.price_usd || 0)) / cardPts(f) * 100 : (f.cpp || 0)}));
     if (l.plan_program) {   // chosen in config.toml (e.g. for the better seat): cheapest of that program
-      awards = awards.filter(a => a.f.program === l.plan_program).sort((a, z) => a.f.points - z.f.points || a.f.depart.localeCompare(z.f.depart));
+      awards = awards.filter(a => a.f.program === l.plan_program)
+        .sort((a, z) => a.f.points - z.f.points || (l.plan_latest ? -1 : 1) * a.f.depart.localeCompare(z.f.depart));
     } else {
       awards = awards.filter(a => a.val >= MIN_CPP).sort((a, z) => z.val - a.val);
     }
