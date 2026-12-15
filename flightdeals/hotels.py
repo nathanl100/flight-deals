@@ -157,7 +157,9 @@ def score_hotels(hotels, cfg):
             else:
                 h.recommend = "Pay cash: save points for flights"
             quality = ((h.rating or 4.0) / 4.4) ** 3 * (1 + 0.04 * ((h.stars or 3) - 3))
-            value = max(med / h.nightly_usd, (best_pts["cpp"] / 1.4) if best_pts else 0)
+            # cheaper than the city's median helps, but only up to a point: a $15 room
+            # shouldn't beat a well-rated $70 hotel on price alone
+            value = max(min(med / h.nightly_usd, 1.6), (best_pts["cpp"] / 1.4) if best_pts else 0)
             h.score = round(100 * (1 - math.exp(-0.8 * quality * value)), 1)
     hotels.sort(key=lambda h: -h.score)
     return hotels
@@ -190,8 +192,14 @@ def run_hotels(cfg, provider, errors, paused=None):
                 else:
                     errors.append(str(e))
                 continue
+            min_stars = min(int(x) for x in str(hc.get("hotel_class", "3")).split(",") if x.strip())
             for h in got:
                 if h.rating is not None and h.rating < hc.get("min_rating", 3.8):
+                    continue
+                # Google sometimes returns hostels and rentals despite the star filter.
+                if re.search(r"hostel|hostal|backpacker|dorm", h.name, re.I):
+                    continue
+                if h.stars is not None and h.stars < min_stars:
                     continue
                 h.brand = detect_brand(h.name, stay.get("region", ""))
                 k = (h.stay, h.name.lower())

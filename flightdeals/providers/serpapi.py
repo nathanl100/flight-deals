@@ -1,5 +1,7 @@
 """Cash fares from Google Flights via SerpApi (https://serpapi.com/google-flights-api)."""
-from ..models import Fare, google_flights_link
+import json
+
+from ..models import Fare, google_flights_link, google_flights_multi_link
 from .http import get_json
 
 URL = "https://serpapi.com/search.json"
@@ -60,3 +62,33 @@ class SerpApiCash:
                 link=google_flights_link(o, d, depart, cabin, return_date),
             ))
         return fares
+
+    def search_multi(self, leg, legs, cabin, group=""):
+        """One multi-city ticket. Google's price on the first-flight options is the
+        lowest total for the whole itinerary."""
+        params = {"engine": "google_flights", "type": 3, "travel_class": TRAVEL_CLASS[cabin],
+                  "multi_city_json": json.dumps([{"departure_id": o, "arrival_id": d, "date": t} for o, d, t in legs]),
+                  "currency": "USD", "hl": "en", "gl": "us", "api_key": self.key}
+        data, cached = get_json(URL, params, cache_hours=self.cache_hours, limiter=self.limiter)
+        if not cached:
+            self.calls += 1
+        if data.get("error"):
+            if "hasn't returned any results" in data["error"]:
+                return []
+            raise RuntimeError(f"SerpApi: {data['error']}")
+        opts = [o for o in (data.get("best_flights") or []) + (data.get("other_flights") or []) if o.get("price")]
+        if not opts:
+            return []
+        best = min(opts, key=lambda o: o["price"])
+        airlines = []
+        for s in best.get("flights") or []:
+            if s.get("airline") and s["airline"] not in airlines:
+                airlines.append(s["airline"])
+        insights = data.get("price_insights") or {}
+        low, high = (insights.get("typical_price_range") or [None, None])[:2]
+        return [Fare(leg=leg, kind="cash", origin=legs[0][0], destination=legs[0][1], depart=legs[0][2],
+                     return_date=legs[-1][2], cabin=cabin, trip="multicity", price_usd=float(best["price"]),
+                     airlines=", ".join(airlines), stops=len(best.get("layovers") or []),
+                     duration_min=best.get("total_duration"), typical_low=low, typical_high=high,
+                     source=self.name, group=group, route=" · ".join(f"{o}→{d}" for o, d, _ in legs),
+                     link=google_flights_multi_link(legs, cabin))]

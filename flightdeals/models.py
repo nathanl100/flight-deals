@@ -23,7 +23,8 @@ class Fare:
     typical_high: Optional[float] = None
     source: str = "sample"               # sample / serpapi / seats.aero
     link: str = ""
-    group: str = ""                      # explore destination code (e.g. TYO)
+    group: str = ""                      # explore destination code (e.g. TYO); multi-city: entry city
+    route: str = ""                      # multi-city: "PDX→MGA · MGA→BOG · LIM→PDX"
     # filled in by scoring
     score: float = 0.0
     value_index: float = 0.0
@@ -46,6 +47,14 @@ def google_flights_link(origin, destination, depart, cabin, return_date=None):
     import urllib.parse
     q = f"Flights from {origin} to {destination} on {depart}"
     q += f" returning {return_date}" if return_date else " one way"
+    if cabin != "economy":
+        q += f" {cabin} class"
+    return "https://www.google.com/travel/flights?q=" + urllib.parse.quote(q)
+
+
+def google_flights_multi_link(legs, cabin):
+    import urllib.parse
+    q = "Flights " + ", then ".join(f"from {o} to {d} on {t}" for o, d, t in legs)
     if cabin != "economy":
         q += f" {cabin} class"
     return "https://www.google.com/travel/flights?q=" + urllib.parse.quote(q)

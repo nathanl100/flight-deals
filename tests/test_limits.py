@@ -34,6 +34,9 @@ def fake_serpapi(per_hour, calls):
                                         "total_rate": {"extracted_lowest": 600}, "overall_rating": 4.5,
                                         "extracted_hotel_class": 5}]}
             else:
+                if "multi_city_json" in q:
+                    first = json.loads(q["multi_city_json"])[0]
+                    q = {**q, "departure_id": first["departure_id"], "arrival_id": first["arrival_id"]}
                 o, d = q["departure_id"].split(",")[0], q["arrival_id"].split(",")[0]
                 body = {"best_flights": [{"price": 500, "total_duration": 700, "layovers": [],
                                           "flights": [{"airline": "Test Air", "departure_airport": {"id": o},

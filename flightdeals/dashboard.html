@@ -129,7 +129,7 @@ footer { color: var(--text-secondary); font-size: 12px; margin-top: 40px; }
 
   <div id="tab-flights">
 
-  <h2>March–April trip plan</h2>
+  <h2>April trip plan</h2>
   <p class="sub">Best option for each leg, ranked by deal score (price vs. typical, your region preference, and season).</p>
   <div class="card" id="plan" style="margin-bottom:14px"></div>
   <div class="grid g2" id="legs"></div>
@@ -182,10 +182,11 @@ function bucket(s) { return s >= 85 ? 6 : s >= 75 ? 5 : s >= 65 ? 4 : s >= 55 ? 
 function scoreStyle(s) { const b = bucket(s); return `background-color:var(--seq-${b});color:${b >= 4 ? "#fff" : "var(--text-primary)"}`; }
 function costText(f) {
   return f.kind === "award"
-    ? `${fmtK(f.points)} pts + ${fmt$(f.price_usd || 0)}`
+    ? `${fmtK(f.points)} pts + ${f.price_usd == null ? "taxes" : fmt$(f.price_usd)}`
     : fmt$(f.price_usd);
 }
 function routeText(f) {
+  if (f.route) return esc(f.route.replaceAll(" · ", "  ·  "));
   return `${esc(f.ocity)} (${f.origin}) → ${esc(f.city)} (${f.destination})`;
 }
 function pickHTML(f) {
@@ -249,7 +250,7 @@ $("legs").innerHTML = D.legs.map(l => {
   }
   const bestCash = fs.filter(f => f.kind === "cash").sort((a, z) => a.price_usd - z.price_usd)[0];
   const bestAward = fs.filter(f => f.kind === "award" && f.affordable)[0];
-  planPicks.push(fs);
+  if (l.in_plan !== false && l.trip !== "multicity") planPicks.push(fs);
   let vs = "";
   if (bestCash && bestAward) {
     vs = `<div class="vs"><b>Points or cash?</b> Cheapest cash: ${fmt$(bestCash.price_usd)} (${bestCash.destination}, ${fdate(bestCash.depart)}).
@@ -287,10 +288,13 @@ $("legs").innerHTML = D.legs.map(l => {
     }
   }
   window.planLeft = left;
+  const multi = D.legs.filter(l => l.trip === "multicity").map(l => (byLeg[l.id] || []).filter(f => f.kind === "cash").sort((a, z) => a.price_usd - z.price_usd)[0]).filter(Boolean);
+  const multiLine = multi.map(f => `<div class="hint" style="margin-top:6px"><b>Or pay cash for one economy ticket:</b> ${fmt$(f.price_usd)} for ${esc(f.route)} (${esc(f.airlines)}).</div>`).join("");
   $("plan").innerHTML = `<div class="stat"><div class="label">Best option for each leg that your points can cover together</div>
     <div class="num">${fmt$(cash)} cash + points</div>
     <div class="hint">${lines.join("<br>") || "No options found yet."}</div>
-    <div class="hint" style="margin-top:6px">Left over: ${fmtK(left.amex)} Amex · ${fmtK(left.chase)} Chase · ${fmtK(left.alaska)} Alaska</div></div>`;
+    <div class="hint" style="margin-top:6px">Left over: ${fmtK(left.amex)} Amex · ${fmtK(left.chase)} Chase · ${fmtK(left.alaska)} Alaska</div>
+    ${multiLine}</div>`;
 })();
 
 // ---- explorer heatmap -----------------------------------------------------
@@ -389,7 +393,7 @@ $("f_clear").onclick = () => { F.group = F.month = ""; syncFilters(); drawList()
 const COLS = [
   ["score", "Score", f => `<span class="score" style="${scoreStyle(f.score)};width:34px;height:24px;font-size:12px;border-radius:6px;display:inline-grid">${Math.round(f.score)}</span>`],
   ["leg", "Leg", f => esc(legName(f.leg))],
-  ["destination", "Route", f => `${f.origin} → <b>${f.destination}</b> <span class="muted">${esc(f.city)}</span>`],
+  ["destination", "Route", f => f.route ? esc(f.route) : `${f.origin} → <b>${f.destination}</b> <span class="muted">${esc(f.city)}</span>`],
   ["depart", "Dates", f => fdate(f.depart) + (f.return_date ? " – " + fdate(f.return_date) : "")],
   ["cabin", "Cabin", f => f.cabin],
   ["cost", "Cost", f => costText(f), true],

@@ -11,6 +11,8 @@ AIRPORTS = {
     "PDX": ("Portland", "us", "home"), "SEA": ("Seattle", "us", "home"),
     "SFO": ("San Francisco", "us", "home"), "LAX": ("Los Angeles", "us", "home"),
     "YVR": ("Vancouver", "ca", "home"), "BOI": ("Boise", "us", "home"),
+    "IAH": ("Houston", "us", "home"), "MIA": ("Miami", "us", "home"), "ATL": ("Atlanta", "us", "home"),
+    "JFK": ("New York JFK", "us", "home"), "DFW": ("Dallas", "us", "home"),
     # Taiwan / Japan / Hong Kong
     "TPE": ("Taipei", "taiwan", "taiwan"), "KHH": ("Kaohsiung", "taiwan", "taiwan"),
     "NRT": ("Tokyo Narita", "japan", "japan"), "HND": ("Tokyo Haneda", "japan", "japan"),

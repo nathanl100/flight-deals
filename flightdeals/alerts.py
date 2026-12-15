@@ -38,5 +38,6 @@ def describe(f):
     cost = (f"{f.points:,} {data.program_name(f.program)} pts + ${f.price_usd or 0:,.0f}"
             if f.kind == "award" else f"${f.price_usd:,.0f}")
     when = f.depart + (f" → {f.return_date}" if f.return_date else "")
-    return (f"[{f.score:.0f}] {f.origin}→{f.destination} ({data.city(f.destination)}) {when} "
+    where = f.route or f"{f.origin}→{f.destination} ({data.city(f.destination)})"
+    return (f"[{f.score:.0f}] {where} {when} "
             f"{f.cabin}: {cost}. {'; '.join(f.reasons[:2])}")

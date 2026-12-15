@@ -53,7 +53,11 @@ def score_all(fares, cfg):
             sf = data.SEASON_FACTOR[f.season]
         pref = weights.get(data.region(far), 0.8)
         pos = _positioning(f, cfg)
-        typical = data.typical_price(f.origin, f.destination, f.cabin, f.trip)
+        if f.trip == "multicity":
+            # baseline: a round trip to the South American entry city, plus ~10% for the extra stop
+            typical = data.typical_price(f.origin, f.group or f.destination, f.cabin, "roundtrip") * 1.1
+        else:
+            typical = data.typical_price(f.origin, f.destination, f.cabin, f.trip)
 
         if f.kind == "cash":
             if f.typical_low and f.typical_high:

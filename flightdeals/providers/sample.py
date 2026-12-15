@@ -8,7 +8,7 @@ import hashlib
 import random
 
 from .. import data
-from ..models import Fare, google_flights_link, seats_aero_link
+from ..models import Fare, google_flights_link, google_flights_multi_link, seats_aero_link
 
 AIRLINES = {
     "japan": ["ANA", "JAL", "Delta", "United", "Zipair"],
@@ -110,6 +110,21 @@ class SampleCash:
                     source=self.name, link=google_flights_link(o, d, depart, cabin, return_date),
                 ))
         return fares
+
+
+def _sample_multi(self, leg, legs, cabin, group=""):
+    self.calls += 1
+    r = _rng("multi", repr(legs), cabin)
+    base = sum(data.typical_price(o, d, cabin) for o, d, _ in legs) * 0.6
+    price = round(base * r.uniform(0.75, 1.3) / 5) * 5
+    return [Fare(leg=leg, kind="cash", origin=legs[0][0], destination=legs[0][1], depart=legs[0][2],
+                 return_date=legs[-1][2], cabin=cabin, trip="multicity", price_usd=float(price),
+                 airlines=r.choice(["Copa", "Avianca", "United", "Aeromexico"]), stops=1,
+                 source="sample", group=group, route=" · ".join(f"{o}→{d}" for o, d, _ in legs),
+                 link=google_flights_multi_link(legs, cabin))]
+
+
+SampleCash.search_multi = _sample_multi
 
 
 class SampleAward:

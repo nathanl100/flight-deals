@@ -56,6 +56,23 @@ def pair_roundtrips(outs, rets, min_stay, max_stay, leg, group_of=None):
     return list(best.values())
 
 
+class _Multi:
+    """Adapter so multi-city searches share the budget/limit handling."""
+    def __init__(self, cash):
+        self.cash = cash
+
+    @property
+    def calls(self):
+        return self.cash.calls
+
+    def search(self, *args, **kw):
+        return self.cash.search_multi(*args, **kw)
+
+
+def fill(pattern, **subs):
+    return [tuple(x.format(**subs) for x in leg) for leg in pattern]
+
+
 class Runner:
     def __init__(self, cfg, cash, award, log=print):
         self.cfg, self.cash, self.award, self.log = cfg, cash, award, log
@@ -86,12 +103,23 @@ class Runner:
     def _cash(self, *args, **kw):
         return self._call(self.cash, self.max_cash, *args, **kw)
 
+    def _multi(self, *args, **kw):
+        if self.cash is None:
+            return []
+        return self._call(_Multi(self.cash), self.max_cash, *args, **kw)
+
     def _award(self, *args, **kw):
         return self._call(self.award, self.max_award, *args, **kw)
 
     # -- trip legs --------------------------------------------------------------
     def run_leg(self, leg):
         lid, cabin, trip = leg["id"], leg.get("cabin", "economy"), leg.get("trip", "oneway")
+        if trip == "multicity":
+            fares = []
+            for stop in leg["stops"]:
+                for entry in leg.get("entries", [""]):
+                    fares += self._multi(lid, fill(leg["pattern"], stop=stop, entry=entry), cabin, entry)
+            return fares
         start, end = leg["dates"]
         kinds = leg.get("search", ["cash", "award"])
         stays = leg.get("stay_days", [7, 10])

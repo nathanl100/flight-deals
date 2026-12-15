@@ -49,18 +49,25 @@ and the proxy can't add that.
 
 ## What it searches (edit `config.toml`)
 
+The April trip: a week in Central America or Mexico, then Colombia → Ecuador → Peru, home from Lima.
+
 | Leg | What | Dates |
 |---|---|---|
-| `asia_out` | Business, one way, PDX/SEA/SFO/LAX/YVR → Taipei, Tokyo, Osaka, Bangkok, Saigon, Singapore, Manila, Hong Kong | Mar 4–15 |
-| `asia_back` | Economy, one way, Tokyo/Osaka/Taipei → PDX/SEA | Mar 28–Apr 2 |
-| `asia_hops` | Cheap cash flights between Asian cities | Mar 10–28 |
-| `latam` | Economy round trip from Boise/PDX/SEA → Nicaragua, Costa Rica, Guatemala, Mexico, Colombia, Peru | leave Apr 7–12, 7–10 days |
-| explorer | Round trips from PDX/SEA to 23 cities, Mar–Nov 2027, economy and business | 14-day trips |
+| `whole_trip` | One cash multi-city ticket, economy: PDX → {Managua, Panama City, San José, San Salvador, Guatemala City, Mexico City} → {Bogotá, Medellín}, then Lima → PDX | Apr 7 / 13 / 28 |
+| `to_central` | Business, one way, West Coast → those stopovers (cash and points) | Apr 5–8 |
+| `to_managua` | Points connections into Managua (San Salvador, Panama City, Houston, Miami) | Apr 5–8 |
+| `into_south` | Business, stopover city → Bogotá, Medellín, Cartagena, Quito, Lima | Apr 11–15 |
+| `south_hops` | Cheap cash flights between Colombia, Ecuador and Peru | Apr 16–26 |
+| `home` | Business, Lima / Cusco / Quito / Bogotá → West Coast (cash and points) | Apr 26–29 |
+| explorer | Round trips to Latin America (and a couple of European cities), Mar–Nov 2027 | 14-day trips |
+
+`trip = "multicity"` legs take a `pattern` of flights with `{stop}` / `{entry}` placeholders and
+price every combination as a single Google Flights ticket.
 
 ## Hotels tab
 
-For each stay in `[hotels]` in `config.toml` (Taipei, Saigon, Bangkok, Hanoi, Tokyo, Kyoto,
-Osaka, Granada, San Juan del Sur), it searches Google Hotels through the same SerpApi key: one
+For each stay in `[hotels]` in `config.toml` (Granada, San Juan del Sur, Panama City, Medellín,
+Quito, Cusco, Lima), it searches Google Hotels through the same SerpApi key: one
 general search plus one each for Hyatt, Marriott, Hilton and IHG, so about 45 searches.
 
 Every hotel lists each way to pay and the cents per point it gets you:
@@ -80,8 +87,8 @@ spends Amex before Chase, because Chase is the only way to get Hyatt points.
 
 - **Value**: cash fare compared with Google's typical price, or for points, the cents per
   point you get (1.4¢ counts as a solid redemption).
-- **x region preference** (`region_weights` in config: Asia/Taiwan/Japan/Nicaragua 1.0,
-  Latin America 0.9, Europe 0.6).
+- **x region preference** (`region_weights` in config: South America and Nicaragua 1.0,
+  rest of Central America 0.95, Mexico 0.9, Europe 0.6).
 - **x season** (good 1.0 / shoulder 0.82 / off season 0.55, from the season guide in `flightdeals/data.py`).
 - **x stops**, plus the cost of getting to SEA/SFO/LAX/YVR when a flight starts there.
 - Award seats your points can't cover are marked down heavily. Amex and Chase points are

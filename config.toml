@@ -17,67 +17,92 @@ alaska = 40000
 
 [scoring]
 # How much you like each region (1.0 = love it, lower = only if it's a deal).
-region_weights = { taiwan = 1.0, japan = 1.0, seasia = 1.0, nicaragua = 1.0, central_america = 0.9, mexico = 0.9, south_america = 0.9, europe = 0.6 }
+region_weights = { south_america = 1.0, nicaragua = 1.0, central_america = 0.95, mexico = 0.9, europe = 0.6 }
 # A score of 80+ is flagged as a deal and shows up in alerts.
 alert_score = 80
 
 [budget]
 # Paid API calls are capped per run so a big search can't burn your quota.
 # Results are cached on disk for `cache_hours`, so re-running is free.
-max_cash_searches = 300     # SerpApi (1 credit each). A full run uses ~260.
+max_cash_searches = 150     # SerpApi (1 credit each). The trip legs use ~55; the explorer ~100.
 max_award_calls = 80        # seats.aero (Pro: 1,000/day). A full run uses ~45.
-max_hotel_searches = 45     # SerpApi hotel searches (9 stays x 5 = 45)
+max_hotel_searches = 35     # SerpApi hotel searches (7 stays x 5 = 35)
 # SerpApi's hourly limit is read from your account automatically; this is the
 # fallback if that check fails (Starter plan = 200/hour, Free = 50/hour).
 serpapi_per_hour = 200
 cache_hours = 20
 
 # ---------------------------------------------------------------------------
-# Trip legs for the March/April plan
+# The April trip: a week in Central America (or Mexico), then Colombia ->
+# Ecuador -> Peru, flying home from Lima. Leave Apr 6-7, back ~Apr 28.
 # ---------------------------------------------------------------------------
 
 [[legs]]
-id = "asia_out"
-name = "Asia: the flight there (business)"
+id = "whole_trip"
+name = "Whole trip as one cash ticket (economy)"
+# Google Flights prices multi-city tickets as one fare, usually far cheaper than
+# separate one-ways. Every stopover x every way into South America is priced.
+trip = "multicity"
+cabin = "economy"
+search = ["cash"]
+stops = ["MGA", "PTY", "SJO", "SAL", "GUA", "MEX"]
+entries = ["BOG", "MDE"]
+pattern = [["PDX", "{stop}", "2027-04-07"], ["{stop}", "{entry}", "2027-04-13"], ["LIM", "PDX", "2027-04-28"]]
+
+[[legs]]
+id = "to_central"
+name = "To Central America / Mexico"
 origins = ["PDX", "SEA", "SFO", "LAX", "YVR"]
-destinations = ["TPE", "NRT", "HND", "KIX", "BKK", "SGN", "SIN", "MNL", "HKG"]
-dates = ["2027-03-04", "2027-03-15"]
+destinations = ["MGA", "PTY", "SJO", "LIR", "SAL", "GUA", "MEX"]
+dates = ["2027-04-05", "2027-04-08"]
+date_step = 3
 cabin = "business"
 trip = "oneway"
 search = ["cash", "award"]
 
 [[legs]]
-id = "asia_back"
-name = "Asia: flying home (economy)"
-origins = ["NRT", "HND", "KIX", "TPE"]
-destinations = ["PDX", "SEA"]
-dates = ["2027-03-28", "2027-04-02"]
-cabin = "economy"
+id = "to_managua"
+name = "Connection into Managua (points)"
+# seats.aero doesn't list West Coast -> Managua as one route; these are the
+# connecting flights (Aeroplan books LA -> San Salvador -> Managua as one ticket).
+origins = ["SAL", "PTY", "IAH", "MIA"]
+destinations = ["MGA"]
+dates = ["2027-04-05", "2027-04-08"]
+cabin = "business"
+trip = "oneway"
+search = ["award"]
+in_plan = false   # a connection, not a leg of its own
+
+[[legs]]
+id = "into_south"
+name = "Central America -> Colombia / Ecuador / Peru"
+origins = ["MGA", "PTY", "SJO", "SAL", "GUA", "MEX"]
+destinations = ["BOG", "MDE", "CTG", "UIO", "LIM"]
+dates = ["2027-04-11", "2027-04-15"]
+date_step = 4
+cabin = "business"
 trip = "oneway"
 search = ["cash", "award"]
 
 [[legs]]
-id = "asia_hops"
-name = "Getting around Asia (cash)"
-# Each pair is "FROM-TO"; the tool checks cheap one-way fares in the date window.
-pairs = ["TPE-SGN", "TPE-BKK", "TPE-MNL", "SGN-BKK", "BKK-SGN", "SGN-NRT", "BKK-NRT", "SGN-KIX", "TPE-NRT", "MNL-NRT", "BKK-HAN", "HAN-NRT"]
-dates = ["2027-03-10", "2027-03-28"]
-date_step = 9               # check every 9th day (cheap hops don't move much)
+id = "south_hops"
+name = "Getting around Colombia, Ecuador and Peru (cash)"
+pairs = ["MDE-UIO", "BOG-UIO", "UIO-LIM", "UIO-CUZ", "LIM-CUZ", "CUZ-LIM"]
+dates = ["2027-04-16", "2027-04-26"]
+date_step = 5
 cabin = "economy"
 trip = "oneway"
 search = ["cash"]
 
 [[legs]]
-id = "latam"
-name = "Latin America after the wedding (economy)"
-origins = ["BOI", "PDX", "SEA"]
-destinations = ["MGA", "SJO", "LIR", "GUA", "MEX", "OAX", "CUN", "PVR", "BOG", "MDE", "LIM"]
-dates = ["2027-04-07", "2027-04-12"]
-cabin = "economy"
-trip = "roundtrip"
-stay_days = [7, 10]
+id = "home"
+name = "Flying home from Peru / Ecuador / Colombia"
+origins = ["LIM", "CUZ", "UIO", "BOG"]
+destinations = ["PDX", "SEA", "SFO", "LAX", "YVR"]
+dates = ["2027-04-26", "2027-04-29"]
+cabin = "business"
+trip = "oneway"
 search = ["cash", "award"]
-# Fly home to PDX from Boise after the wedding, not counted here.
 
 # ---------------------------------------------------------------------------
 # Flexible-date explorer: "when is the best time to go anywhere I like?"
@@ -92,7 +117,7 @@ cabins = ["economy", "business"]
 # Cash searches cost credits, so the explorer only prices months that are
 # a "good" or "ok" season for that destination unless this is true.
 include_off_season = false
-destinations = ["TPE", "TYO", "BKK", "SGN", "HAN", "PNH", "MNL", "DPS", "SIN", "KUL", "MGA", "SJO", "GUA", "MEX", "CUN", "LIM", "BOG", "SCL", "EZE", "UIO", "LIS", "BCN", "ATH"]
+destinations = ["MGA", "PTY", "SJO", "SAL", "GUA", "MEX", "OAX", "CUN", "BOG", "MDE", "CTG", "UIO", "LIM", "CUZ", "SCL", "EZE", "LIS", "BCN"]
 
 # ---------------------------------------------------------------------------
 # Hotels (Google Hotels via the same SerpApi key)
@@ -112,59 +137,55 @@ amex_portal_cpp = 0.7
 points_worth_it_cpp = 1.3
 
 [[hotels.stays]]
-id = "taipei"
-city = "Taipei"
-check_in = "2027-03-06"
-nights = 4
-
-[[hotels.stays]]
-id = "saigon"
-city = "Ho Chi Minh City"
-check_in = "2027-03-10"
-nights = 3
-
-[[hotels.stays]]
-id = "bangkok"
-city = "Bangkok"
-check_in = "2027-03-13"
-nights = 3
-
-[[hotels.stays]]
-id = "hanoi"
-city = "Hanoi"
-check_in = "2027-03-16"
-nights = 5
-
-[[hotels.stays]]
-id = "tokyo"
-city = "Tokyo"
-check_in = "2027-03-21"
-nights = 5
-
-[[hotels.stays]]
-id = "kyoto"
-city = "Kyoto"
-check_in = "2027-03-26"
-nights = 3
-
-[[hotels.stays]]
-id = "osaka"
-city = "Osaka"
-check_in = "2027-03-29"
-nights = 2
-
-[[hotels.stays]]
 id = "granada"
 city = "Granada"
 query = "Granada, Nicaragua"
 region = "nicaragua"
-check_in = "2027-04-08"
-nights = 4
+check_in = "2027-04-07"
+nights = 3
 
 [[hotels.stays]]
 id = "sanjuan"
 city = "San Juan del Sur"
 query = "San Juan del Sur, Nicaragua"
 region = "nicaragua"
-check_in = "2027-04-12"
+check_in = "2027-04-10"
+nights = 3
+
+[[hotels.stays]]
+id = "panama"
+city = "Panama City"
+query = "Casco Viejo, Panama City"
+region = "central_america"
+check_in = "2027-04-07"
+nights = 6
+
+[[hotels.stays]]
+id = "medellin"
+city = "Medellín"
+query = "El Poblado, Medellín"
+region = "south_america"
+check_in = "2027-04-13"
 nights = 4
+
+[[hotels.stays]]
+id = "quito"
+city = "Quito"
+region = "south_america"
+check_in = "2027-04-17"
+nights = 3
+
+[[hotels.stays]]
+id = "cusco"
+city = "Cusco"
+region = "south_america"
+check_in = "2027-04-20"
+nights = 5
+
+[[hotels.stays]]
+id = "lima"
+city = "Lima"
+query = "Miraflores, Lima"
+region = "south_america"
+check_in = "2027-04-25"
+nights = 3
