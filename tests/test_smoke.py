@@ -15,10 +15,11 @@ class Smoke(unittest.TestCase):
         self.assertEqual(cli.main(["--sample", "--out", str(out)]), 0)
         payload = json.loads(re.search(r"const D = (\{.*?\});\n", out.read_text(), re.S).group(1))
         legs = {f["leg"] for f in payload["fares"]}
-        self.assertTrue({"whole_trip", "to_central", "into_south", "south_hops", "home", "explore"} <= legs)
-        multi = [f for f in payload["fares"] if f["leg"] == "whole_trip"]
-        self.assertEqual(len(multi), 2)                      # 1 stopover x 2 entry cities
-        self.assertTrue(all("route" in f and f["trip"] == "multicity" for f in multi))
+        self.assertTrue({"to_mexico", "to_central", "into_south", "to_peru", "home", "explore"} <= legs)
+        hotels = payload["hotels"]["items"]
+        self.assertTrue(any(h["local"] for h in hotels))
+        self.assertFalse(any(h["local"] for h in hotels if h["stay"] == "lima_airport"
+                             and re.search("Marriott|Hilton|Holiday", h["name"])))
         # The Cusco leg keeps LATAM only (sample airlines are random, so it may be empty).
         self.assertTrue(all("LATAM" in f["airlines"] for f in payload["fares"] if f["leg"] == "cusco"))
 

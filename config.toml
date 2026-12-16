@@ -34,72 +34,82 @@ alert_score = 80
 max_cash_searches = 150     # SerpApi (1 credit each). The trip legs use ~55; the explorer ~100.
 max_award_calls = 80        # seats.aero (Pro: 1,000/day). A full run uses ~45.
 max_trip_lookups = 60       # seats.aero itinerary lookups for aircraft / seat type (business legs)
-max_hotel_searches = 40     # SerpApi hotel searches (8 stays x 5 = 40)
+max_hotel_searches = 45     # SerpApi hotel searches (11 stays, 2-6 searches each)
 # SerpApi's hourly limit is read from your account automatically; this is the
 # fallback if that check fails (Starter plan = 200/hour, Free = 50/hour).
 serpapi_per_hour = 200
 cache_hours = 20
 
 # ---------------------------------------------------------------------------
-# The April trip (tentative): a week in Guatemala (Antigua, Acatenango, Lake
-# Atitlan), then Colombia -> Ecuador -> Peru, flying home from Lima.
-# Economy PDX -> LA/SF and back on cash; business on the longer flights.
+# The April trip: Mexico City, a week in Guatemala (Antigua, Acatenango, Lake
+# Atitlan), Medellin, then Peru (Arequipa, Cusco / Machu Picchu, Lima), flying
+# home from Lima on Aeromexico's lie-flat 787 with points.
 # ---------------------------------------------------------------------------
 
 [[legs]]
-id = "whole_trip"
-name = "For comparison: whole trip as one cash ticket (economy)"
-trip = "multicity"
+id = "to_mexico"
+name = "Portland -> Mexico City"
+pairs = ["PDX-MEX"]
+dates = ["2027-04-05", "2027-04-05"]
 cabin = "economy"
-search = ["cash"]
-stops = ["GUA"]
-entries = ["MDE", "BOG"]
-pattern = [["PDX", "{stop}", "2027-04-05"], ["{stop}", "{entry}", "2027-04-13"], ["LIM", "PDX", "2027-04-28"]]
+trip = "oneway"
+search = ["cash", "award"]
+# Flying Blue (Amex/Chase 1:1) prices Aeromexico's AM777 nonstop at 14.5k economy.
+plan_program = "flyingblue"
 
 [[legs]]
 id = "to_central"
-name = "To Guatemala"
-# Starting in LA/SF means a cheap economy flight there first (the positioning
-# cost above is added). Aeroplan 25k and Alaska 40k are nonstop from LAX.
-origins = ["LAX", "SFO", "PDX"]
-destinations = ["GUA"]
-dates = ["2027-04-05", "2027-04-08"]
-cabin = "business"
+name = "Mexico City -> Guatemala"
+pairs = ["MEX-GUA"]
+dates = ["2027-04-08", "2027-04-08"]
+cabin = "economy"
 trip = "oneway"
 search = ["cash", "award"]
-# Alaska's nonstop has a real first-class recliner; Avianca's front seat has 33" legroom.
-plan_program = "alaska"
 
 [[legs]]
 id = "into_south"
-name = "Guatemala -> Colombia"
-# Wingo flies GUA -> MDE nonstop (under 3h), so economy is fine here.
-origins = ["GUA"]
-destinations = ["MDE", "BOG", "CTG"]
-# Wingo flies GUA -> MDE Tue/Thu/Sat (Apr 10, 13, 15).
-dates = ["2027-04-13", "2027-04-15"]
-date_step = 2
+name = "Guatemala -> Medellin"
+# Wingo flies GUA -> MDE nonstop on Tue/Thu/Sat; none on Apr 14.
+pairs = ["GUA-MDE"]
+dates = ["2027-04-15", "2027-04-15"]
 cabin = "economy"
 trip = "oneway"
 search = ["cash", "award"]
 
 [[legs]]
-id = "south_hops"
-name = "Getting around Colombia, Ecuador and Peru (cash)"
-pairs = ["MDE-UIO", "BOG-UIO", "UIO-LIM", "UIO-CUZ"]
-dates = ["2027-04-16", "2027-04-21"]
-date_step = 5
+id = "to_peru"
+name = "Medellin -> Lima"
+# Evening flight, then a night at a Lima airport hotel before the 6:10am to Arequipa.
+pairs = ["MDE-LIM"]
+dates = ["2027-04-18", "2027-04-18"]
 cabin = "economy"
 trip = "oneway"
 search = ["cash", "award"]
+
+[[legs]]
+id = "to_arequipa"
+name = "Lima -> Arequipa"
+pairs = ["LIM-AQP"]
+dates = ["2027-04-19", "2027-04-19"]
+cabin = "economy"
+trip = "oneway"
+search = ["cash"]
+
+[[legs]]
+id = "to_cusco"
+name = "Arequipa -> Cusco"
+pairs = ["AQP-CUZ"]
+dates = ["2027-04-21", "2027-04-21"]
+cabin = "economy"
+trip = "oneway"
+search = ["cash"]
 
 [[legs]]
 id = "cusco"
-name = "Lima <-> Cusco on LATAM"
+name = "Cusco -> Lima on LATAM"
 # LATAM costs about the same as JetSMART here and includes more, so only LATAM is kept.
-pairs = ["LIM-CUZ", "CUZ-LIM"]
-dates = ["2027-04-20", "2027-04-27"]
-date_step = 7
+pairs = ["CUZ-LIM"]
+dates = ["2027-04-27", "2027-04-27"]
 cabin = "economy"
 trip = "oneway"
 search = ["cash"]
@@ -108,26 +118,16 @@ airlines = ["LATAM"]
 [[legs]]
 id = "home"
 name = "Flying home from Peru"
-origins = ["LIM", "CUZ"]
-destinations = ["SFO", "LAX", "PDX", "SEA"]
-# Departure dates from Lima. AM19 leaves 11pm and lands at LAX 10:10am the next
-# day, so leaving Apr 30 means home May 1.
-dates = ["2027-04-26", "2027-04-30"]
+origins = ["LIM"]
+destinations = ["LAX", "PDX"]
+# AM19 leaves Lima 11pm Apr 30 and lands at LAX 10:10am May 1.
+dates = ["2027-04-29", "2027-04-30"]
 cabin = "business"
 trip = "oneway"
 search = ["cash", "award"]
 # Aeromexico: recliner to Mexico City, then the lie-flat 787 (AM646) to LAX.
 plan_program = "aeromexico"
 plan_latest = true   # use the last date with points seats (most days in Peru)
-
-[[legs]]
-id = "to_lax"
-name = "Portland -> LA (to catch the Guatemala flight)"
-pairs = ["PDX-LAX"]
-dates = ["2027-04-05", "2027-04-05"]
-cabin = "economy"
-trip = "oneway"
-search = ["cash", "award"]
 
 [[legs]]
 id = "from_lax"
@@ -155,13 +155,20 @@ destinations = ["MGA", "PTY", "SJO", "SAL", "GUA", "MEX", "OAX", "CUN", "BOG", "
 
 # ---------------------------------------------------------------------------
 # Hotels (Google Hotels via the same SerpApi key)
-# Each stay runs 1 general search + 1 per chain in chain_queries.
+# Each stay runs 1 general search, 1 per chain in chain_queries (or the stay's
+# own `chains`), and 1 search for well-reviewed local / boutique places.
 # ---------------------------------------------------------------------------
 [hotels]
 adults = 1
 hotel_class = "3,4,5"        # star ratings to include
 min_rating = 3.8             # Google review score
 chain_queries = ["Hyatt", "Marriott", "Hilton", "IHG"]
+# Local places (independent, not a big chain) get a small boost in the ranking.
+# The extra local search drops the star filter, so it needs more proof instead:
+local_query = "boutique hotels in {where}"
+local_min_rating = 4.4
+local_min_reviews = 80
+local_bonus = 0.05
 # What a point is worth when you book through the card's own travel site.
 # Chase depends on your card (1.0 standard; up to 1.5-2x with Sapphire "Points Boost"
 # or older Sapphire Reserve points). Amex Travel pays 0.7c for hotels.
@@ -170,68 +177,110 @@ amex_portal_cpp = 0.7
 # Only recommend points when you get at least this many cents per point.
 points_worth_it_cpp = 1.3
 
-# Alaska lands at GUA ~12:15am on Apr 6, so the airport-hotel room is booked
-# for the night of Apr 5 (check-in Apr 5) to be held when you walk in.
+# Apr 5-8 in Roma / Condesa, the walkable neighbourhoods with the best food.
 [[hotels.stays]]
-id = "gua_airport"
-city = "Guatemala City (arrival night)"
-query = "hotels near La Aurora International Airport, Guatemala City"
-region = "central_america"
+id = "mexico_city"
+city = "Mexico City"
+query = "Roma Norte and Condesa, Mexico City"
+region = "mexico"
 check_in = "2027-04-05"
-nights = 1
+nights = 3
 
-# Apr 9: overnight Acatenango hike from Antigua (camp, no hotel).
+# AM676 lands at GUA ~9:10pm Apr 8: shuttle straight to Antigua (about 1 hour).
+# Apr 11: overnight Acatenango hike (camp, no hotel).
 [[hotels.stays]]
 id = "antigua"
 city = "Antigua"
 query = "Antigua Guatemala"
 region = "central_america"
-check_in = "2027-04-06"
+check_in = "2027-04-08"
 nights = 3
+chains = []
 
 [[hotels.stays]]
 id = "atitlan"
 city = "Lake Atitlán"
 query = "Lake Atitlan, Guatemala"
 region = "central_america"
-check_in = "2027-04-10"
+check_in = "2027-04-12"
 nights = 2
+chains = []
 
-# Wingo to Medellin leaves GUA at 8:20am on Apr 13: sleep near the airport.
+# Wingo to Medellin leaves GUA at 9:42am on Apr 15: sleep near the airport.
 [[hotels.stays]]
 id = "gua_departure"
-city = "Guatemala City (before the 8:20am flight)"
+city = "Guatemala City (before the Medellín flight)"
 query = "hotels near La Aurora International Airport, Guatemala City"
 region = "central_america"
-check_in = "2027-04-12"
+check_in = "2027-04-14"
 nights = 1
+chains = ["Marriott", "Hilton", "IHG"]
+local = false
+max_km = 6
 
 [[hotels.stays]]
 id = "medellin"
 city = "Medellín"
 query = "El Poblado, Medellín"
 region = "south_america"
-check_in = "2027-04-13"
-nights = 4
-
-[[hotels.stays]]
-id = "quito"
-city = "Quito"
-region = "south_america"
-check_in = "2027-04-17"
+check_in = "2027-04-15"
 nights = 3
 
+# Land from Medellin in the evening; JetSMART to Arequipa leaves 6:10am.
+# Lima's new airport terminal opened in 2025: check the walk/shuttle to it.
+[[hotels.stays]]
+id = "lima_airport"
+city = "Lima airport (one night)"
+query = "hotels near Jorge Chavez International Airport, Lima"
+region = "south_america"
+check_in = "2027-04-18"
+nights = 1
+chains = ["Marriott", "Hilton", "IHG"]
+local = false
+max_km = 6
+
+[[hotels.stays]]
+id = "arequipa"
+city = "Arequipa"
+query = "historic center, Arequipa"
+region = "south_america"
+check_in = "2027-04-19"
+nights = 2
+chains = []
+
+# 4 Cusco nights in total, around 1 night in the Sacred Valley and 1 in Aguas
+# Calientes (e.g. Apr 21-22 and 25-26 in Cusco). Prices barely change by night.
 [[hotels.stays]]
 id = "cusco"
 city = "Cusco"
+query = "historic center, Cusco"
 region = "south_america"
-check_in = "2027-04-20"
-nights = 7   # includes Sacred Valley / Machu Picchu time
+check_in = "2027-04-21"
+nights = 4
+
+[[hotels.stays]]
+id = "sacred_valley"
+city = "Sacred Valley (one night)"
+query = "Urubamba and Ollantaytambo, Sacred Valley, Peru"
+region = "south_america"
+check_in = "2027-04-23"
+nights = 1
+chains = ["Marriott"]   # Tambo del Inka is a Marriott Luxury Collection resort
+max_km = 25
+
+[[hotels.stays]]
+id = "aguas_calientes"
+city = "Aguas Calientes (night before Machu Picchu)"
+query = "Aguas Calientes, Machu Picchu"
+region = "south_america"
+check_in = "2027-04-24"
+nights = 1
+chains = []
 
 [[hotels.stays]]
 id = "lima"
 city = "Lima"
-query = "Miraflores, Lima"
+query = "Miraflores and Barranco, Lima"
 region = "south_america"
 check_in = "2027-04-27"
 nights = 3   # overnight flight home leaves 11pm Apr 30

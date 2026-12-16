@@ -98,7 +98,7 @@ class SampleCash:
                 stops = r.choices([0, 1, 2], [0.3, 0.55, 0.15])[0] if reg != "intra" else r.choice([0, 0, 1])
                 if reg in ("seasia",) and stops == 0:
                     stops = 1
-                hours = HOURS[reg] + stops * r.uniform(2, 5)
+                hours = HOURS.get(reg, 2.5) + stops * r.uniform(2, 5)
                 if trip == "roundtrip":
                     hours *= 1  # Google shows the outbound duration
                 fares.append(Fare(

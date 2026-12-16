@@ -44,6 +44,18 @@ def detect_brand(name, country_region=""):
     return None
 
 
+# Chains the cards can't reach. Hotels matching neither these nor BRANDS count as
+# "local": independent or small regional places.
+OTHER_CHAINS = re.compile(r"wyndham|ramada|best western|radisson|novotel|\bibis\b|mercure|sofitel|pullman|"
+                          r"fiesta americana|fiesta inn|city express|one hotel|\bnh\b|meli[aá]|iberostar|riu |"
+                          r"barcel[oó]|selina|sonesta|ghl|estelar|decameron|holiday|days inn|motel 6|la quinta|"
+                          r"courtyard|sheraton|westin|four seasons|belmond|banyan|airbnb", re.I)
+
+
+def is_local(h):
+    return not h.brand and not OTHER_CHAINS.search(h.name)
+
+
 PROGRAM_NAMES = {"hyatt": "World of Hyatt", "marriott": "Marriott Bonvoy", "hilton": "Hilton Honors",
                  "ihg": "IHG One Rewards", "choice": "Choice Privileges"}
 
@@ -107,6 +119,7 @@ class Hotel:
     score: float = 0.0
     lat: Optional[float] = None
     lon: Optional[float] = None
+    local: bool = False   # independent / small regional hotel, not a big chain
 
     def to_dict(self):
         return asdict(self)
@@ -158,10 +171,16 @@ def score_hotels(hotels, cfg):
                 h.recommend = f"Use points: {best_pts['how']} ({best_pts['cpp']:.1f}¢/pt)"
             else:
                 h.recommend = "Pay cash: save points for flights"
-            quality = ((h.rating or 4.0) / 4.4) ** 3 * (1 + 0.04 * ((h.stars or 3) - 3))
+            # A 4.9 from 30 reviews is weaker evidence than a 4.6 from 900: pull small
+            # samples toward an average 4.2 before judging quality.
+            n = h.reviews or 0
+            rating = ((h.rating or 4.0) * n + 4.2 * 60) / (n + 60)
+            quality = (rating / 4.4) ** 4 * (1 + 0.04 * ((h.stars or 3) - 3))
+            if h.local:
+                quality *= 1 + hc.get("local_bonus", 0.05)
             # cheaper than the city's median helps, but only up to a point: a $15 room
             # shouldn't beat a well-rated $70 hotel on price alone
-            value = max(min(med / h.nightly_usd, 1.6), (best_pts["cpp"] / 1.4) if best_pts else 0)
+            value = max(min(med / h.nightly_usd, hc.get("max_price_edge", 1.3)), (best_pts["cpp"] / 1.4) if best_pts else 0)
             h.score = round(100 * (1 - math.exp(-0.8 * quality * value)), 1)
     hotels.sort(key=lambda h: -h.score)
     return hotels
@@ -172,7 +191,8 @@ def run_hotels(cfg, provider, errors, paused=None):
     import datetime as dt
     hc = cfg.get("hotels", {})
     budget = cfg.get("budget", {}).get("max_hotel_searches", 40)
-    chains = hc.get("chain_queries", ["Hyatt", "Marriott", "Hilton", "IHG"])
+    default_chains = hc.get("chain_queries", ["Hyatt", "Marriott", "Hilton", "IHG"])
+    local_q = hc.get("local_query", "boutique hotels in {where}")
     found = {}
     skipped = 0
     for stay in hc.get("stays", []):
@@ -180,14 +200,21 @@ def run_hotels(cfg, provider, errors, paused=None):
         nights = stay["nights"]
         check_out = (dt.date.fromisoformat(stay["check_in"]) + dt.timedelta(days=nights)).isoformat()
         where = stay.get("query", stay["city"])
+        chains = stay.get("chains", default_chains)
+        queries = [(f"hotels in {where}", "general")] + [(f"{c} hotels in {where}", "chain") for c in chains]
+        if local_q and stay.get("local", True):
+            queries.append((local_q.format(where=where), "local"))
         general = set()
-        for q in [f"hotels in {where}"] + [f"{c} hotels in {where}" for c in chains]:
+        for q, kind in queries:
             if provider.calls >= budget:
                 skipped += 1
                 continue
+            # Small local places often have no official star rating, so the local search
+            # skips the star filter and leans on reviews instead.
+            stars_filter = "" if kind == "local" else hc.get("hotel_class", "3,4,5")
             try:
                 got = provider.search(stay, q, stay["check_in"], check_out, nights,
-                                      hc.get("adults", 1), hc.get("hotel_class", "3,4,5"))
+                                      hc.get("adults", 1), stars_filter)
             except Exception as e:
                 from .providers.http import RateLimited
                 if isinstance(e, RateLimited):
@@ -201,13 +228,20 @@ def run_hotels(cfg, provider, errors, paused=None):
                 if h.rating is not None and h.rating < hc.get("min_rating", 3.8):
                     continue
                 # Google sometimes returns hostels and rentals despite the star filter.
-                if re.search(r"hostel|hostal|backpacker|dorm", h.name, re.I):
-                    continue
-                if h.stars is not None and h.stars < min_stars:
+                if re.search(r"hostel|hostal|backpacker|dorm|socialtel|selina|viajero|kokopelli|wild rover|pariwana|loki", h.name, re.I):
                     continue
                 h.brand = detect_brand(h.name, stay.get("region", ""))
+                h.local = is_local(h)
+                if kind == "local":
+                    # "nothing too sketchy": well reviewed by plenty of people, and a real hotel
+                    if (h.rating or 0) < hc.get("local_min_rating", 4.4) or (h.reviews or 0) < hc.get("local_min_reviews", 80):
+                        continue
+                    if h.kind not in ("hotel", "", None):
+                        continue
+                elif h.stars is not None and h.stars < min_stars:
+                    continue
                 stay_hotels.append(h)
-                if q.startswith("hotels in "):
+                if kind == "general":
                     general.add(id(h))
         # A chain search ("Hyatt hotels in Cusco") returns that chain's nearest hotel
         # even if it's in another city, so drop anything far from the stay's centre

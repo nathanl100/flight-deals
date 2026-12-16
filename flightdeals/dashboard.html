@@ -547,6 +547,7 @@ if (location.hash === "#hotels") $("tabs").querySelector('[data-t="hotels"]').cl
   const hotelLine = h => {
     const tags = [];
     if (h.program) tags.push(`<span class="tag">${esc(h.program)}</span>`);
+    if (h.local) tags.push('<span class="tag good">local</span>');
     if (h.source === "sample") tags.push('<span class="tag">sample</span>');
     if (h.kind && h.kind !== "hotel") tags.push(`<span class="tag">${esc(h.kind)}</span>`);
     return `<div class="pick"><div class="score" style="${scoreStyle(h.score)}">${Math.round(h.score)}</div><div>
@@ -584,10 +585,12 @@ if (location.hash === "#hotels") $("tabs").querySelector('[data-t="hotels"]').cl
     return `<div class="card stay"><h3>${esc(st.city)}</h3>
       <div class="muted" style="font-size:13px">${fdate(st.check_in)} – ${fdate(st.check_out)} · ${st.nights} nights · ${hs.length} hotels</div>
       <div class="two">
-        <div><div class="label">Best value (cash)</div><div class="main" style="font-weight:600">${esc(bestValue.name)}</div>
+        <div><div class="label">Best value (cash)</div><div class="main" style="font-weight:600">${esc(bestValue.name)}${bestValue.local ? ' <span class="tag good">local</span>' : ""}</div>
           <div class="opt">${fmt$(bestValue.nightly_usd)}/night · ${fmt$(bestValue.total_usd)} total${bestValue.rating ? ` · ${bestValue.rating} rating` : ""}</div></div>
         ${ptsBox}
       </div>
+      ${(() => { const loc = hs.find(h => h.local); return loc && loc !== bestValue ? `<div style="margin-top:8px"><div class="label">Best local pick</div><div class="main" style="font-weight:600">${esc(loc.name)}</div>
+        <div class="opt">${fmt$(loc.nightly_usd)}/night · ${fmt$(loc.total_usd)} total${loc.rating ? ` · ${loc.rating} rating (${(loc.reviews || 0).toLocaleString()} reviews)` : ""} · <a href="${esc(loc.link)}" target="_blank" rel="noopener">View ↗</a></div></div>` : ""; })()}
       <details><summary>See all ${hs.length} hotels and every way to pay</summary>${hs.map(hotelLine).join("")}</details></div>`;
   }).join("");
   const usedA = (left.amex || 0) - remain.amex, usedC = (left.chase || 0) - remain.chase;
